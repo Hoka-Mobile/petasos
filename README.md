@@ -1,9 +1,5 @@
 <p align="center">
-  <img src="docs/assets/petasos-feature-graphic.svg" alt="Petasos" width="720">
-</p>
-
-<p align="center">
-  <img src="docs/assets/petasos-icon.svg" alt="Petasos mark" width="160">
+  <img src="docs/assets/hoka-logo.png" alt="Petasos" width="220">
 </p>
 
 # Petasos
