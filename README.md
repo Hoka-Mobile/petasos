@@ -8,6 +8,12 @@ A Signal-compatible Android messenger for people who want the protocol, not the 
 
 Latest APK: [v8.36.3-3 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-3) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
 
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22im.petasos.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHoka-Mobile%2Fpetasos%22%2C%22author%22%3A%22Hoka-Mobile%22%2C%22name%22%3A%22Petasos%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Epetasos-pixel8-arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="56"></a>
+</p>
+
+On a phone with [Obtainium](https://obtainium.imranr.dev/) installed, that badge adds this GitHub repo and tracks `petasos-pixel8-arm64.apk`. If Obtainium is not installed yet, the same link offers a download.
+
 ## Why this exists
 
 Signal's cryptography is sound. The official app still assumes Google Play services, and other forks still leave timing leaks, device fingerprints, and map traffic on the table. Petasos keeps the Signal network and Molly's on-device encryption, then adds the controls we want on a locked-down phone.
@@ -43,6 +49,10 @@ Short version: **the crypto is Signal's, the source is here, and this APK is the
 Everything Signal and Molly already did for messaging, calling, local backups, unknown-sender blocking, and RAM wiping is still there.
 
 ## Install (Pixel 8 / GrapheneOS)
+
+**Obtainium (updates included):** tap [Get it on Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22im.petasos.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHoka-Mobile%2Fpetasos%22%2C%22author%22%3A%22Hoka-Mobile%22%2C%22name%22%3A%22Petasos%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Epetasos-pixel8-arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D) on the phone. Package `im.petasos.app`, arm64-v8a only.
+
+**Manual:**
 
 1. Download `petasos-pixel8-arm64.apk` from [Releases](https://github.com/Hoka-Mobile/petasos/releases/latest).
 2. Check the SHA-256 on that page.
