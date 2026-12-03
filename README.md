@@ -16,7 +16,7 @@ On a phone with [Obtainium](https://obtainium.imranr.dev/) installed, that badge
 
 ## Why this exists
 
-Signal's cryptography is sound. The official app still assumes Google Play services, and other forks still leave timing leaks, device fingerprints, and map traffic on the table. Petasos keeps the Signal network and Molly's on-device encryption, then adds the controls we want on a locked-down phone.
+Signal's cryptography is sound. The official app still assumes Google Play services, and other forks still leave timing leaks, device fingerprints, and map traffic on the table. Petasos keeps the Signal network and Molly's on-device encryption, then adds the controls we want on a locked-down phone. It is also a set of quality-of-life improvements for people who want more out of Signal than the stock client: inbox, capture, incognito reading, and the rest of the list below.
 
 It is not Signal. It is not Molly. It is not an official Petasos Obtainium/F-Droid build either: this APK is signed with the Hoka-Mobile key. Uninstall the other copy first if Android refuses the update.
 
@@ -29,8 +29,6 @@ Short version: **the crypto is Signal's, the source is here, and this APK is the
 - This release is **FOSS**: no Firebase, no FCM, no Google Maps SDK. Notifications default to WebSocket. Natives are **arm64-v8a** and 16 KB page-aligned for GrapheneOS.
 - You can check the APK: `sha256sum` against the sidecar on the release, then `apksigner verify --print-certs`. Expected signer SHA-256 is in [docs/PIXEL8-GRAPHENE-INSTALL.md](docs/PIXEL8-GRAPHENE-INSTALL.md).
 - Nobody has sold you an audit of this whole tree. If that is a deal-breaker, do not install it. Open an issue if you find a problem, or use [private reporting](https://github.com/Hoka-Mobile/petasos/security/advisories/new).
-
-**UnifiedPush:** only with a MollySocket **you** run. A public or shared distributor can see account metadata. Prefer WebSocket unless you fully trust that server.
 
 ## What is unique here
 
