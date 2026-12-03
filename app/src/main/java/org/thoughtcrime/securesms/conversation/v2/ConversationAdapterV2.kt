@@ -304,6 +304,19 @@ class ConversationAdapterV2(
     updateSelected()
   }
 
+  fun addToSelection(parts: Collection<MultiselectPart>) {
+    var changed = false
+    for (part in parts) {
+      if (part.getMessageRecord().isInMemoryMessageRecord) continue
+      if (_selected.add(part)) {
+        changed = true
+      }
+    }
+    if (changed) {
+      updateSelected()
+    }
+  }
+
   fun toggleSelection(multiselectPart: MultiselectPart) {
     if (multiselectPart.getMessageRecord().isInMemoryMessageRecord) { return }
 

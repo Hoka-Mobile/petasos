@@ -23,6 +23,7 @@ data class IndividualSettingsState(
   val storyViewState: StoryViewState = StoryViewState.NONE,
   val isDeprecatedOrUnregistered: Boolean = false,
   val displayInternalRecipientDetails: Boolean = false,
+  val showSignalUuids: Boolean = false,
   val starredMessagesEnabled: Boolean = false,
   val disappearingMessagesLifespan: Int = 0,
   val canModifyBlockedState: Boolean = false,

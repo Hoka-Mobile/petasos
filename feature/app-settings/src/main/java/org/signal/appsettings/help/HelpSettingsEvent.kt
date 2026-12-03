@@ -34,6 +34,15 @@ sealed interface HelpSettingsEvent {
   /** PETASOS: The user toggled Developer options (gates Labs / Internal). */
   data class DeveloperOptionsChanged(val enabled: Boolean) : HelpSettingsEvent
 
+  /** PETASOS: The user toggled viewing and copying Signal UUIDs. */
+  data class ShowSignalUuidsChanged(val enabled: Boolean) : HelpSettingsEvent
+
+  /** PETASOS: The user tapped their own ACI row. */
+  data object CopyOwnAciClicked : HelpSettingsEvent
+
+  /** PETASOS: The user tapped their own PNI row. */
+  data object CopyOwnPniClicked : HelpSettingsEvent
+
   /** The user confirmed disabling logging and deleting the existing log. */
   data object DisableDebugLoggingConfirmed : HelpSettingsEvent
 

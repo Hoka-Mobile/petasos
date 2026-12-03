@@ -134,6 +134,32 @@ class HelpSettingsScreenTest {
   }
 
   @Test
+  fun `signal uuid rows stay hidden until developer options and the uuid toggle are on`() {
+    setContent(HelpSettingsState(versionName = "8.33.0", developerOptionsEnabled = true))
+
+    scrollTo(HelpSettingsTestTags.ROW_SHOW_SIGNAL_UUIDS)
+    composeTestRule.onNodeWithTag(HelpSettingsTestTags.ROW_SHOW_SIGNAL_UUIDS).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(HelpSettingsTestTags.ROW_OWN_ACI).assertDoesNotExist()
+  }
+
+  @Test
+  fun `clicking own aci emits CopyOwnAciClicked`() {
+    setContent(
+      HelpSettingsState(
+        versionName = "8.33.0",
+        developerOptionsEnabled = true,
+        showSignalUuids = true,
+        ownAci = "11111111-1111-1111-1111-111111111111"
+      )
+    )
+
+    scrollTo(HelpSettingsTestTags.ROW_OWN_ACI)
+    composeTestRule.onNodeWithTag(HelpSettingsTestTags.ROW_OWN_ACI).performClick()
+
+    assertThat(events).containsExactly(HelpSettingsEvent.CopyOwnAciClicked)
+  }
+
+  @Test
   fun `the version copied snackbar is shown and reports when it is dismissed`() {
     setContent(HelpSettingsState(versionName = "8.33.0", snackbar = HelpSettingsState.Snackbar.VersionCopied))
 

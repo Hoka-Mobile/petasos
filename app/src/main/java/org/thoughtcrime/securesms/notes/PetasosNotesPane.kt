@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import org.thoughtcrime.securesms.MainNavigator
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureActivity
 
 /**
  * PETASOS: the Notes tab in the main bottom bar. Shows the same browse list and editor as
@@ -67,6 +68,7 @@ fun PetasosNotesPane(modifier: Modifier = Modifier) {
       onOpenChat = { reference ->
         scope.launch { context.startActivity(viewModel.createOpenChatIntent(reference)) }
       },
+      onViewSavedChats = { context.startActivity(ChatCaptureActivity.createIntent(context)) },
       embedded = true
     )
   }

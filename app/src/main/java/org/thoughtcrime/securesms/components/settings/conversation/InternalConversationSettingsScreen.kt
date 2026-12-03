@@ -406,6 +406,7 @@ private fun LongClickToCopy(
   Rows.TextRow(
     text = text,
     label = label,
+    onClick = onLongClick,
     onLongClick = onLongClick
   )
 }

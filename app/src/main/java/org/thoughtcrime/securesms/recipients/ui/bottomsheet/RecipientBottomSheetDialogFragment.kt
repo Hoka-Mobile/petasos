@@ -27,7 +27,9 @@ import kotlinx.coroutines.launch
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.BottomSheetUtil
 import org.signal.core.ui.FixedRoundedCornerBottomSheetDialogFragment
+import org.signal.core.util.Util
 import org.signal.core.util.logging.Log
+import org.signal.core.util.orNull
 import org.signal.core.util.requireDrawable
 import org.thoughtcrime.securesms.BlockUnblockDialog
 import org.thoughtcrime.securesms.R
@@ -38,9 +40,11 @@ import org.thoughtcrime.securesms.components.settings.DSLSettingsIcon
 import org.thoughtcrime.securesms.components.settings.conversation.preferences.ButtonStripPreference
 import org.thoughtcrime.securesms.contacts.SystemContactUris
 import org.thoughtcrime.securesms.conversation.v2.data.AvatarDownloadStateCache
+import org.thoughtcrime.securesms.developer.SignalUuidRules
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelPillView
+import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.nicknames.NicknameActivity
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientExporter
@@ -119,6 +123,7 @@ class RecipientBottomSheetDialogFragment : FixedRoundedCornerBottomSheetDialogFr
     val addContactButton: TextView = view.findViewById(R.id.rbs_add_contact_button)
     val contactDetailsButton: TextView = view.findViewById(R.id.rbs_contact_details_button)
     val addToGroupButton: TextView = view.findViewById(R.id.rbs_add_to_group_button)
+    val copySignalUuidButton: TextView = view.findViewById(R.id.rbs_copy_signal_uuid_button)
     val viewSafetyNumberButton: TextView = view.findViewById(R.id.rbs_view_safety_number_button)
     val makeGroupAdminButton: TextView = view.findViewById(R.id.rbs_make_group_admin_button)
     val removeAdminButton: TextView = view.findViewById(R.id.rbs_remove_group_admin_button)
@@ -289,6 +294,28 @@ class RecipientBottomSheetDialogFragment : FixedRoundedCornerBottomSheetDialogFr
           openSystemContactSheet(RecipientExporter.export(recipient).asAddContactIntent())
         }
       }
+
+      val showSignalUuids = SignalUuidRules.isVisible(
+        developerOptionsEnabled = SignalStore.molly.developerOptionsEnabled,
+        showSignalUuids = SignalStore.molly.showSignalUuids
+      )
+      val copyableUuid = if (recipient.isGroup) {
+        null
+      } else {
+        SignalUuidRules.copyableUuid(recipient.aci.orNull()?.toString())
+          ?: SignalUuidRules.copyableUuid(recipient.pni.orNull()?.toString())
+      }
+      copySignalUuidButton.visible = showSignalUuids && copyableUuid != null
+      copySignalUuidButton.setOnClickListener(
+        if (copyableUuid != null) {
+          View.OnClickListener {
+            Util.copyToClipboard(requireContext(), copyableUuid)
+            Toast.makeText(requireContext(), R.string.ConversationSettingsFragment__copied_signal_uuid, Toast.LENGTH_SHORT).show()
+          }
+        } else {
+          null
+        }
+      )
 
       if (recipient.isSystemContact && !recipient.isGroup && !recipient.isSelf) {
         contactDetailsButton.visible = true

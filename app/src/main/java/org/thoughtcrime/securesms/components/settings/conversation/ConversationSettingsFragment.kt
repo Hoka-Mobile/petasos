@@ -28,6 +28,7 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.compose.CollectActions
 import org.signal.core.ui.compose.ComposeFragment
 import org.signal.core.ui.permissions.Permissions
+import org.signal.core.util.Util
 import org.signal.core.util.getParcelableArrayListExtraCompat
 import org.signal.core.util.logging.Log
 import org.signal.core.util.requireParcelableCompat
@@ -349,6 +350,10 @@ class ConversationSettingsFragment : ComposeFragment() {
       }
       is ConversationSettingsAction.NavigateToInternalDetails -> {
         navController.safeNavigate(ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToInternalDetailsSettingsFragment(action.recipientId))
+      }
+      is ConversationSettingsAction.CopyTextToClipboard -> {
+        Util.copyToClipboard(requireContext(), action.value)
+        Toast.makeText(requireContext(), R.string.ConversationSettingsFragment__copied_signal_uuid, Toast.LENGTH_SHORT).show()
       }
       is ConversationSettingsAction.OpenConversation -> {
         val builder = ConversationIntents.createBuilderSync(requireContext(), action.recipientId, action.threadId)

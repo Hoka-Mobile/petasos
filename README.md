@@ -6,7 +6,7 @@
 
 A Signal-compatible Android messenger for people who want the protocol, not the Google stack. This tree is a GrapheneOS-friendly FOSS build with extra traffic, map, and inbox controls.
 
-Latest APK: [v8.36.3-3 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-3) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
+Latest APK: [v8.36.3-4 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-4) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
 
 <p align="center">
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22im.petasos.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHoka-Mobile%2Fpetasos%22%2C%22author%22%3A%22Hoka-Mobile%22%2C%22name%22%3A%22Petasos%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Epetasos-pixel8-arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="56"></a>
@@ -38,11 +38,15 @@ Short version: **the crypto is Signal's, the source is here, and this APK is the
 
 **DMs / Groups inbox.** Visual cards for DMs and Groups, or a classic folder list. Custom folders sit in the same chip row. Settings → Chats picks the mode. Group cards show the latest message, up to two images, a mute mark, and an `@` outline when you were mentioned.
 
+**Chat capture.** Conversation menu → Chat capture snapshots the messages on screen into Notes. Replay looks like the chat (name, profile photo, 24-hour times, status lines). Search by person or keyword. Share as PNG or JPEG through the share sheet; the image is cache-only and is not saved to the gallery.
+
 **Maps, in-app.** Share a location or a driving ETA without Google Maps. OSM tiles, optional offline pack, routes stay inside the app. Built for GrapheneOS.
 
 **Traffic privacy.** Settings → Privacy → Traffic privacy. Receipts are delayed so Careless Whisper-style timing probes are less useful; silent receipts for reactions, edits, and deletes are not sent; you can get an alert if someone probes you. Outbound photos drop ICC / OEM colour profiles that can fingerprint your OS.
 
 **Hardening.** Require phone authentication to see the backup recovery key. Require the current PIN to change recovery PIN settings. Skip auto-download of media in muted groups. Proxy and Tor still work.
+
+**Signal UUIDs (developer).** Settings → Help → Developer options → Show Signal UUIDs. View and copy your ACI and PNI, and other people's Signal UUIDs from conversation settings or a contact sheet.
 
 **Labs (Settings → Petasos).** Better Search (filter by date and sender), starred messages, story archive controls.
 

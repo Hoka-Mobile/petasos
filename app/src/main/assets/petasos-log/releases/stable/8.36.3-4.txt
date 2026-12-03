@@ -1,0 +1,16 @@
+version: 8.36.3-4
+date: 2026-12-04
+tag: v8.36.3-4
+highlights: stable-8.36.3-4
+
+topic: look
+Snapshot on-screen chat messages into Notes without using the gallery.
+
+topic: look
+Saved chats replay like the original thread, including 24-hour times and status lines.
+
+topic: look
+Search saved chats by person or keyword, then share as PNG or JPEG from cache only.
+
+topic: look
+Developer options can show your Signal UUID and other people's UUIDs for copying.

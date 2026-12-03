@@ -51,6 +51,8 @@ class MollyValues internal constructor(store: KeyValueStore, private val context
     const val SKIP_MUTED_GROUP_BACKGROUND_MEDIA = "chats.skip.muted.group.background.media"
     /** Show Labs / Internal developer tools on the settings home screen. Default off for GrapheneOS users. */
     const val DEVELOPER_OPTIONS_ENABLED = "help.developer.options.enabled"
+    /** Show and copy Signal ACI/PNI values. Nested under Developer options. */
+    const val SHOW_SIGNAL_UUIDS = "help.show.signal.uuids"
     /** Prefer downloaded offline map tiles and skip live tile fetches when possible. */
     const val OFFLINE_MAPS_ONLY = "maps.offline.only"
     const val OFFLINE_MAPS_NZ_READY = "maps.offline.nz.ready"
@@ -78,6 +80,7 @@ class MollyValues internal constructor(store: KeyValueStore, private val context
   var notifyCarelessWhisperProbes: Boolean by booleanValue(NOTIFY_CARELESS_WHISPER_PROBES, true)
   var skipMutedGroupBackgroundMedia: Boolean by booleanValue(SKIP_MUTED_GROUP_BACKGROUND_MEDIA, true)
   var developerOptionsEnabled: Boolean by booleanValue(DEVELOPER_OPTIONS_ENABLED, false)
+  var showSignalUuids: Boolean by booleanValue(SHOW_SIGNAL_UUIDS, false)
   var offlineMapsOnly: Boolean by booleanValue(OFFLINE_MAPS_ONLY, false)
   var offlineMapsNzReady: Boolean by booleanValue(OFFLINE_MAPS_NZ_READY, false)
   var offlineMapsAucklandReady: Boolean by booleanValue(OFFLINE_MAPS_AUCKLAND_READY, false)
@@ -122,6 +125,7 @@ class MollyValues internal constructor(store: KeyValueStore, private val context
       NOTIFY_CARELESS_WHISPER_PROBES,
       SKIP_MUTED_GROUP_BACKGROUND_MEDIA,
       DEVELOPER_OPTIONS_ENABLED,
+      SHOW_SIGNAL_UUIDS,
       OFFLINE_MAPS_ONLY,
       OFFLINE_MAPS_NZ_READY,
       OFFLINE_MAPS_AUCKLAND_READY,

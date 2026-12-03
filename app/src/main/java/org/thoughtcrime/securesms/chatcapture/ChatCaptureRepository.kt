@@ -1,0 +1,151 @@
+/*
+ * Copyright 2026 Petasos contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.chatcapture
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.signal.core.models.recipients.RecipientId
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.conversation.ConversationMessage
+import org.thoughtcrime.securesms.database.PetasosChatCaptureTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MmsMessageRecord
+import org.thoughtcrime.securesms.mms.PartAuthority
+import org.thoughtcrime.securesms.recipients.Recipient
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+
+/**
+ * Saves and loads chat captures. Copies image bytes into app-private files so the snapshot
+ * survives if the original message is deleted. Never writes to the system gallery.
+ */
+class ChatCaptureRepository(private val context: Context) {
+
+  companion object {
+    private val TAG = Log.tag(ChatCaptureRepository::class.java)
+    private const val DIR = "chat_captures"
+  }
+
+  suspend fun listCaptures(): List<ChatCaptureListItem> = withContext(Dispatchers.IO) {
+    SignalDatabase.petasosChatCaptures.getListItems()
+  }
+
+  suspend fun getCapture(id: Long): ChatCapture? = withContext(Dispatchers.IO) {
+    SignalDatabase.petasosChatCaptures.getCapture(id)
+  }
+
+  suspend fun deleteCapture(id: Long) = withContext(Dispatchers.IO) {
+    val capture = SignalDatabase.petasosChatCaptures.getCapture(id)
+    SignalDatabase.petasosChatCaptures.deleteCapture(id)
+    capture?.messages?.forEach { message ->
+      message.images.forEach { image -> File(image.filePath).delete() }
+    }
+  }
+
+  suspend fun save(
+    threadId: Long,
+    recipientId: RecipientId,
+    chatTitle: String,
+    conversationMessages: List<ConversationMessage>
+  ): Long = withContext(Dispatchers.IO) {
+    val you = context.getString(R.string.ChatCapture__you)
+    File(context.filesDir, DIR).mkdirs()
+    val drafts = conversationMessages
+      .map { it.messageRecord }
+      .filterNot { it.isInMemoryMessageRecord }
+      .distinctBy { it.id }
+    val names = drafts.mapNotNull { record ->
+      when {
+        record.isUpdate -> null
+        record.isOutgoing -> you
+        else -> record.fromRecipient.getDisplayName(context).ifBlank { you }
+      }
+    }
+    val tags = ChatCaptureRules.participantTags(names)
+    val createdAt = System.currentTimeMillis()
+    val newMessages = drafts.map { record ->
+      val outgoing = record.isOutgoing
+      val isUpdate = record.isUpdate
+      val sender = if (outgoing) Recipient.self() else record.fromRecipient
+      val senderName = when {
+        isUpdate -> ""
+        outgoing -> you
+        else -> record.fromRecipient.getDisplayName(context).ifBlank { you }
+      }
+      PetasosChatCaptureTable.NewMessage(
+        senderId = sender.id,
+        senderName = senderName,
+        isOutgoing = outgoing,
+        body = snapshotBody(record),
+        sentTimestamp = record.dateSent,
+        isUpdate = isUpdate,
+        reactions = if (isUpdate) {
+          emptyList()
+        } else {
+          record.reactions.map { reaction ->
+            val author = Recipient.resolved(reaction.author)
+            val authorName = if (author.isSelf) you else author.getDisplayName(context).ifBlank { you }
+            reaction.emoji to (reaction.author to authorName)
+          }
+        },
+        images = if (isUpdate) emptyList() else copyImages(record, createdAt)
+      )
+    }
+
+    val captureId = SignalDatabase.petasosChatCaptures.insertCapture(
+      threadId = threadId,
+      recipientId = recipientId,
+      chatTitle = chatTitle,
+      createdAt = createdAt,
+      tags = tags,
+      messages = newMessages
+    )
+    Log.i(TAG, "Saved capture id=$captureId")
+    captureId
+  }
+
+  private fun snapshotBody(record: MessageRecord): String {
+    if (!record.isUpdate) {
+      return record.body ?: ""
+    }
+    return try {
+      record.getDisplayBody(context).toString().trim()
+    } catch (_: Throwable) {
+      Log.w(TAG, "Could not resolve update body for message id=${record.id}")
+      ""
+    }
+  }
+
+  private fun copyImages(record: MessageRecord, createdAt: Long): List<Pair<String, String>> {
+    val mms = record as? MmsMessageRecord ?: return emptyList()
+    val copied = ArrayList<Pair<String, String>>()
+    mms.slideDeck.slides.forEachIndexed { index, slide ->
+      if (!slide.hasImage() || slide.hasVideo() || slide.uri == null) {
+        return@forEachIndexed
+      }
+      val type = slide.contentType ?: "image/*"
+      val dest = File(context.filesDir, "$DIR/${createdAt}_${record.id}_$index")
+      try {
+        PartAuthority.getAttachmentStream(context, slide.uri!!).use { input ->
+          FileOutputStream(dest).use { output -> input.copyTo(output) }
+        }
+        if (dest.length() > 0L) {
+          copied += dest.absolutePath to type
+        } else {
+          dest.delete()
+        }
+      } catch (_: IOException) {
+        Log.w(TAG, "Could not copy image for message id=${record.id}")
+        dest.delete()
+      }
+    }
+    return copied
+  }
+}

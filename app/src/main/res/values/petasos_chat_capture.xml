@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="menu_petasos_chat_capture" type="id" />
+
+    <string name="ChatCapture__chat_capture" translatable="false">Chat capture</string>
+    <string name="ChatCapture__save" translatable="false">Save</string>
+    <string name="ChatCapture__saved" translatable="false">Saved to Notes</string>
+    <string name="ChatCapture__save_failed" translatable="false">Could not save chat capture</string>
+    <string name="ChatCapture__nothing_on_screen" translatable="false">No messages on screen to capture</string>
+    <string name="ChatCapture__you" translatable="false">You</string>
+    <string name="ChatCapture__view_saved_chats" translatable="false">View saved chats</string>
+    <string name="ChatCapture__saved_chats" translatable="false">Saved chats</string>
+    <string name="ChatCapture__empty" translatable="false">No saved chats yet</string>
+    <string name="ChatCapture__empty_body" translatable="false">In a conversation, open the menu and tap Chat capture. Messages on screen are selected. Scroll to add more, then Save. Nothing is written to your gallery.</string>
+    <string name="ChatCapture__delete" translatable="false">Delete</string>
+    <string name="ChatCapture__delete_question" translatable="false">Delete this saved chat?</string>
+    <string name="ChatCapture__delete_body" translatable="false">It will be erased from this phone. This cannot be undone.</string>
+    <string name="ChatCapture__messages" translatable="false">%1$d messages</string>
+    <string name="ChatCapture__capture_mode" translatable="false">Select messages to save</string>
+    <string name="ChatCapture__search" translatable="false">Search people or messages</string>
+    <string name="ChatCapture__clear_search" translatable="false">Clear search</string>
+    <string name="ChatCapture__no_matches" translatable="false">No saved chats match</string>
+    <string name="ChatCapture__share" translatable="false">Share</string>
+    <string name="ChatCapture__share_as" translatable="false">Share as an image</string>
+    <string name="ChatCapture__share_png" translatable="false">PNG</string>
+    <string name="ChatCapture__share_jpeg" translatable="false">JPEG</string>
+    <string name="ChatCapture__share_body" translatable="false">This creates a temporary image for the share sheet. It is not saved to your gallery, and the chat capture itself stays in Petasos.</string>
+    <string name="ChatCapture__share_failed" translatable="false">Could not share this saved chat</string>
+</resources>

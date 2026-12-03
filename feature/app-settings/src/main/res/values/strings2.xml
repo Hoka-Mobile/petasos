@@ -6,7 +6,12 @@
     <string name="HelpSettingsFragment__molly_im_website">Petasos.im website</string>
     <string name="preferences__enable_debug_log">Enable debug log</string>
     <string name="HelpSettingsFragment__developer_options">Developer options</string>
-    <string name="HelpSettingsFragment__developer_options_summary">Show Labs and Internal preferences. Keep this off unless you need unfinished tools.</string>
+    <string name="HelpSettingsFragment__developer_options_summary">Show Labs, Internal preferences, and Signal UUID tools. Keep this off unless you need unfinished tools.</string>
+    <string name="HelpSettingsFragment__show_signal_uuids">Show Signal UUIDs</string>
+    <string name="HelpSettingsFragment__show_signal_uuids_summary">View and copy your ACI and PNI, and other people\'s Signal UUIDs from their contact sheet.</string>
+    <string name="HelpSettingsFragment__your_signal_uuid">Your Signal UUID (ACI)</string>
+    <string name="HelpSettingsFragment__your_pni">Your PNI</string>
+    <string name="HelpSettingsFragment__signal_uuid_unavailable">Not registered</string>
     <string name="OfflineMaps__title">Offline maps</string>
     <string name="OfflineMaps__summary">Download New Zealand map tiles for in-app directions without live tile traffic</string>
     <string name="OfflineMaps__download_nz">Download New Zealand (overview + towns)</string>

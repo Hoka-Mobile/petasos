@@ -253,6 +253,22 @@ class InternalSettingsFragment : DSLSettingsFragment(R.string.preferences__inter
       )
 
       clickPref(
+        title = DSLSettingsText.from("Copy your Signal UUID (ACI)"),
+        summary = DSLSettingsText.from(SignalStore.account.aci?.toString() ?: "Not registered"),
+        onClick = {
+          onCopyOwnAciClicked()
+        }
+      )
+
+      clickPref(
+        title = DSLSettingsText.from("Copy your PNI"),
+        summary = DSLSettingsText.from(SignalStore.account.pni?.toString() ?: "Not registered"),
+        onClick = {
+          onCopyOwnPniClicked()
+        }
+      )
+
+      clickPref(
         title = DSLSettingsText.from("Unregister"),
         summary = DSLSettingsText.from("This will unregister your account without deleting it."),
         onClick = {
@@ -1084,6 +1100,24 @@ class InternalSettingsFragment : DSLSettingsFragment(R.string.preferences__inter
       }
       .setNegativeButton(android.R.string.cancel, null)
       .show()
+  }
+
+  private fun onCopyOwnAciClicked() {
+    copyAccountId(SignalStore.account.aci?.toString(), missingMessage = "No ACI set", copiedMessage = "Copied ACI")
+  }
+
+  private fun onCopyOwnPniClicked() {
+    copyAccountId(SignalStore.account.pni?.toString(), missingMessage = "No PNI set", copiedMessage = "Copied PNI")
+  }
+
+  private fun copyAccountId(value: String?, missingMessage: String, copiedMessage: String) {
+    if (value == null) {
+      Toast.makeText(requireContext(), missingMessage, Toast.LENGTH_SHORT).show()
+      return
+    }
+
+    Util.copyToClipboard(requireContext(), value)
+    Toast.makeText(requireContext(), copiedMessage, Toast.LENGTH_SHORT).show()
   }
 
   private fun onCopyServicePasswordClicked() {

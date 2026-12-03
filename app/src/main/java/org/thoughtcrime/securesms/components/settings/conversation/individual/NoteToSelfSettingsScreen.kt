@@ -21,6 +21,7 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.Conver
 import org.thoughtcrime.securesms.components.settings.conversation.shared.DisappearingMessagesRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.InternalDetailsButton
 import org.thoughtcrime.securesms.components.settings.conversation.shared.StarredMessagesRow
+import org.thoughtcrime.securesms.components.settings.conversation.shared.signalUuidSection
 import org.thoughtcrime.securesms.components.settings.conversation.shared.previewRecipient
 import org.thoughtcrime.securesms.components.settings.conversation.shared.sharedMediaSection
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -97,6 +98,10 @@ fun NoteToSelfSettingsScreen(
       item {
         StarredMessagesRow(onClick = { onEvent(IndividualSettingsEvent.StarredMessagesClicked) })
       }
+    }
+
+    if (state.showSignalUuids) {
+      signalUuidSection(recipient = state.recipient, onEvent = onEvent)
     }
 
     sharedMediaSection(

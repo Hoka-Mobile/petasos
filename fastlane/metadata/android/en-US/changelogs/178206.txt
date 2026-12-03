@@ -1,0 +1,6 @@
+- Chat capture: save on-screen messages into Notes without using the gallery.
+- Replay looks like the chat, with 24-hour times and status lines.
+- Search saved chats by person or keyword.
+- Share a capture as PNG or JPEG from cache; it is not stored in the gallery.
+- Visual DMs/Groups inbox with custom folders.
+- Developer option to view and copy your Signal UUID and others'.

@@ -15,6 +15,7 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.core.ui.viewModel
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureActivity
 
 /**
  * PETASOS: private, on-device notes about people and chats.
@@ -61,7 +62,8 @@ class PetasosNotesActivity : PassphraseRequiredActivity() {
         PetasosNotesScreen(
           viewModel = viewModel,
           onNavigateBack = { supportFinishAfterTransition() },
-          onOpenChat = ::openChat
+          onOpenChat = ::openChat,
+          onViewSavedChats = { startActivity(ChatCaptureActivity.createIntent(this)) }
         )
       }
     }

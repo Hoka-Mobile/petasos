@@ -73,7 +73,9 @@ class InternalValues internal constructor(store: KeyValueStore) : SignalStoreVal
   /**
    * Show detailed recipient info in the [org.thoughtcrime.securesms.components.settings.conversation.InternalConversationSettingsFragment].
    */
-  var recipientDetails by booleanValue(RECIPIENT_DETAILS, true).falseForExternalUsers()
+  var recipientDetails by booleanValue(RECIPIENT_DETAILS, true).map { actualValue ->
+    actualValue && (RemoteConfig.internalUser || store.getBoolean(MollyValues.DEVELOPER_OPTIONS_ENABLED, false))
+  }
 
   /**
    * Allow changing the censorship circumvention setting regardless of network status.

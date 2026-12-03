@@ -86,6 +86,7 @@ fun PetasosNotesScreen(
   viewModel: PetasosNotesViewModel,
   onNavigateBack: () -> Unit,
   onOpenChat: (PetasosNoteReference) -> Unit,
+  onViewSavedChats: () -> Unit = {},
   embedded: Boolean = false
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -100,7 +101,8 @@ fun PetasosNotesScreen(
       onTagSelected = viewModel::onTagSelected,
       onChatScopeChanged = viewModel::onChatScopeChanged,
       onNoteClick = viewModel::onOpenNote,
-      onCreateNote = viewModel::onCreateNote
+      onCreateNote = viewModel::onCreateNote,
+      onViewSavedChats = onViewSavedChats
     )
   } else {
     BackHandler { viewModel.onCloseEditor() }
@@ -157,7 +159,8 @@ private fun NotesListScreen(
   onTagSelected: (String?) -> Unit,
   onChatScopeChanged: (Boolean) -> Unit,
   onNoteClick: (Long) -> Unit,
-  onCreateNote: () -> Unit
+  onCreateNote: () -> Unit,
+  onViewSavedChats: () -> Unit
 ) {
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val title = if (state.hasChatScope && state.scopedToChat && !state.scopeName.isNullOrEmpty()) {
@@ -250,6 +253,12 @@ private fun NotesListScreen(
 
       item(key = "privacy") {
         PrivacyBanner()
+      }
+
+      item(key = "saved-chats") {
+        TextButton(onClick = onViewSavedChats, modifier = Modifier.fillMaxWidth()) {
+          Text(stringResource(R.string.ChatCapture__view_saved_chats))
+        }
       }
 
       when {

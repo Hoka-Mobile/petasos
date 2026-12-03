@@ -43,6 +43,7 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.LargeI
 import org.thoughtcrime.securesms.components.settings.conversation.shared.RecipientRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ReportSpamRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.SoundsAndNotificationsRow
+import org.thoughtcrime.securesms.components.settings.conversation.shared.signalUuidSection
 import org.thoughtcrime.securesms.components.settings.conversation.shared.StarredMessagesRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.UnmuteDialog
 import org.thoughtcrime.securesms.components.settings.conversation.shared.callLogSection
@@ -185,6 +186,10 @@ fun IndividualSettingsScreen(
         enabled = !state.isDeprecatedOrUnregistered,
         onClick = { onEvent(IndividualSettingsEvent.ViewSafetyNumberClicked) }
       )
+    }
+
+    if (state.showSignalUuids) {
+      signalUuidSection(recipient = state.recipient, onEvent = onEvent)
     }
 
     sharedMediaSection(

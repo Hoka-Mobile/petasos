@@ -188,6 +188,10 @@ about = "App logging and debug log controls"
 kind = "feature"
 about = "Petasos on-device notes about people and chats; local-only and never sent or synced"
 
+[layers.chat-capture]
+kind = "feature"
+about = "Local chat capture snapshots replayed from Notes; never sent, synced, or written to the gallery"
+
 [layers.database]
 kind = "feature"
 about = "Database schema and migrations not owned by a narrower feature"

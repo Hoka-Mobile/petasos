@@ -38,11 +38,19 @@ class HelpSettingsViewModelTest {
   private val navigationEvents = mutableListOf<AppSettingsNavigationEvent>()
 
   private var logEnabled = false
+  private var developerOptionsEnabled = false
+  private var showSignalUuids = false
+  private var ownAci: String? = null
+  private var ownPni: String? = null
 
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
     logEnabled = false
+    developerOptionsEnabled = false
+    showSignalUuids = false
+    ownAci = null
+    ownPni = null
   }
 
   @After
@@ -140,6 +148,43 @@ class HelpSettingsViewModelTest {
   fun `TermsAndPrivacyPolicyClicked opens the terms and privacy policy`() = assertEventEmits(HelpSettingsEvent.TermsAndPrivacyPolicyClicked, HelpSettingsAction.OpenTermsAndPrivacyPolicy)
 
   @Test
+  fun `enabling developer options persists the choice`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+
+    viewModel.onEvent(HelpSettingsEvent.DeveloperOptionsChanged(true))
+
+    assertThat(developerOptionsEnabled).isTrue()
+    assertThat(viewModel.state.value.developerOptionsEnabled).isTrue()
+  }
+
+  @Test
+  fun `disabling developer options also turns off uuid display`() = runTest(testDispatcher) {
+    developerOptionsEnabled = true
+    showSignalUuids = true
+    val viewModel = createViewModel()
+
+    viewModel.onEvent(HelpSettingsEvent.DeveloperOptionsChanged(false))
+
+    assertThat(developerOptionsEnabled).isFalse()
+    assertThat(showSignalUuids).isFalse()
+    assertThat(viewModel.state.value.developerOptionsEnabled).isFalse()
+    assertThat(viewModel.state.value.showSignalUuids).isFalse()
+  }
+
+  @Test
+  fun `copy own aci copies without putting the uuid on the event`() = runTest(testDispatcher) {
+    ownAci = "11111111-1111-1111-1111-111111111111"
+    val viewModel = createViewModel()
+    val actions = collectActions(viewModel.actions)
+
+    viewModel.onEvent(HelpSettingsEvent.CopyOwnAciClicked)
+
+    assertThat(actions).containsExactly(HelpSettingsAction.CopyUuidToClipboard("11111111-1111-1111-1111-111111111111"))
+    assertThat(viewModel.state.value.snackbar).isEqualTo(HelpSettingsState.Snackbar.UuidCopied)
+    assertThat(HelpSettingsEvent.CopyOwnAciClicked.toString()).isEqualTo("CopyOwnAciClicked")
+  }
+
+  @Test
   fun `VersionLongClicked copies the version name and says so until the snackbar is dismissed`() = runTest(testDispatcher) {
     val viewModel = createViewModel()
     val actions = collectActions(viewModel.actions)
@@ -177,6 +222,12 @@ class HelpSettingsViewModelTest {
   private fun createViewModel(showAppUpdates: Boolean = false): HelpSettingsViewModel = HelpSettingsViewModel(
     getLogEnabled = { logEnabled },
     setLogEnabled = { logEnabled = it },
+    getDeveloperOptionsEnabled = { developerOptionsEnabled },
+    setDeveloperOptionsEnabled = { developerOptionsEnabled = it },
+    getShowSignalUuids = { showSignalUuids },
+    setShowSignalUuids = { showSignalUuids = it },
+    getOwnAci = { ownAci },
+    getOwnPni = { ownPni },
     versionName = VERSION_NAME,
     showAppUpdates = showAppUpdates,
     parentEventEmitter = { navigationEvents += it }

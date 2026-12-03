@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 Petasos contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.chatcapture
+
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Pure chat-capture rules. No database, no UI, no logging of message bodies.
+ */
+object ChatCaptureRules {
+
+  const val LOCAL_ONLY: Boolean = true
+  const val YOU: String = "You"
+  const val SHARE_CACHE_DIR: String = "chat_capture_share"
+  const val JPEG_QUALITY: Int = 85
+  const val MAX_SHARE_WIDTH_PX: Int = 1080
+  const val MAX_SHARE_HEIGHT_PX: Int = 8192
+  private val WHITESPACE = Regex("\\s+")
+
+  enum class ShareFormat(val mime: String, val extension: String) {
+    PNG("image/png", "png"),
+    JPEG("image/jpeg", "jpg")
+  }
+
+  fun participantTags(senderNames: List<String>): List<String> {
+    val seen = LinkedHashSet<String>()
+    for (raw in senderNames) {
+      val name = raw.trim()
+      if (name.isNotEmpty()) {
+        seen += name
+      }
+    }
+    return seen.toList()
+  }
+
+  fun visibleAdapterRange(firstVisible: Int, lastVisible: Int, itemCount: Int): IntRange? {
+    if (itemCount <= 0 || firstVisible < 0 || lastVisible < 0) {
+      return null
+    }
+    val start = minOf(firstVisible, lastVisible).coerceIn(0, itemCount - 1)
+    val end = maxOf(firstVisible, lastVisible).coerceIn(0, itemCount - 1)
+    return start..end
+  }
+
+  fun <T : Stamp> chronological(items: List<T>): List<T> {
+    return items.sortedWith(compareBy<T> { it.sentTimestamp }.thenBy { it.id })
+  }
+
+  fun formatTime24(sentTimestamp: Long, timeZone: TimeZone = TimeZone.getDefault()): String {
+    val format = SimpleDateFormat("HH:mm", Locale.US)
+    format.timeZone = timeZone
+    return format.format(sentTimestamp)
+  }
+
+  fun isSameLocalDay(first: Long, second: Long, timeZone: TimeZone = TimeZone.getDefault()): Boolean {
+    val calendar = Calendar.getInstance(timeZone)
+    calendar.timeInMillis = first
+    val firstDay = calendar.get(Calendar.YEAR) * 1000 + calendar.get(Calendar.DAY_OF_YEAR)
+    calendar.timeInMillis = second
+    val secondDay = calendar.get(Calendar.YEAR) * 1000 + calendar.get(Calendar.DAY_OF_YEAR)
+    return firstDay == secondDay
+  }
+
+  fun matchesQuery(query: String, fields: Iterable<String>): Boolean {
+    val tokens = query
+      .lowercase(Locale.ROOT)
+      .split(WHITESPACE)
+      .map { it.trim() }
+      .filter { it.isNotEmpty() }
+    if (tokens.isEmpty()) {
+      return true
+    }
+    val haystack = fields.joinToString("\n") { it.lowercase(Locale.ROOT) }
+    return tokens.all { haystack.contains(it) }
+  }
+
+  fun shareFileName(captureId: Long, format: ShareFormat): String {
+    return "capture-$captureId.${format.extension}"
+  }
+
+  fun shareFile(cacheDir: File, captureId: Long, format: ShareFormat): File {
+    return File(File(cacheDir, SHARE_CACHE_DIR), shareFileName(captureId, format))
+  }
+
+  fun isGalleryPath(path: String): Boolean {
+    val lower = path.lowercase(Locale.ROOT)
+    return lower.contains("/dcim/") || lower.contains("/pictures/")
+  }
+
+  fun incomingSenderKeys(senders: List<Pair<Long, Boolean>>): List<Long> {
+    val seen = LinkedHashSet<Long>()
+    for ((id, outgoing) in senders) {
+      if (!outgoing) {
+        seen += id
+      }
+    }
+    return seen.toList()
+  }
+
+  fun nameColorIndex(senderKey: Long, orderedKeys: List<Long>): Int {
+    val index = orderedKeys.indexOf(senderKey)
+    return if (index < 0) 0 else index
+  }
+
+  interface Stamp {
+    val id: Long
+    val sentTimestamp: Long
+  }
+}

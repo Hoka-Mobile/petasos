@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.compose.EventDrivenViewModel
 import org.signal.core.util.logging.Log
+import org.signal.core.util.orNull
 import org.signal.uicomponents.recentmediarail.RecentMediaRailEvents
 import org.signal.uicomponents.recentmediarail.RecentMediaRailPresenter
 import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsAction
@@ -33,6 +34,7 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.BlockA
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBarState
 import org.thoughtcrime.securesms.components.settings.conversation.shared.SharedMediaLoader
 import org.thoughtcrime.securesms.components.settings.conversation.shared.toConversationSettingsAction
+import org.thoughtcrime.securesms.developer.SignalUuidRules
 import org.thoughtcrime.securesms.recipients.Recipient
 
 /**
@@ -60,7 +62,8 @@ class IndividualSettingsViewModel(
     IndividualSettingsState(
       isDeprecatedOrUnregistered = repository.isDeprecatedOrUnregistered(),
       starredMessagesEnabled = repository.isStarredMessagesEnabled(),
-      displayInternalRecipientDetails = repository.isInternalRecipientDetailsEnabled()
+      displayInternalRecipientDetails = repository.isInternalRecipientDetailsEnabled(),
+      showSignalUuids = repository.isShowSignalUuidsEnabled()
     )
   )
 
@@ -138,6 +141,16 @@ class IndividualSettingsViewModel(
       }
       IndividualSettingsEvent.InternalDetailsClicked -> {
         _actions.send(ConversationSettingsAction.NavigateToInternalDetails(recipientId))
+      }
+      IndividualSettingsEvent.CopyAciClicked -> {
+        SignalUuidRules.copyableUuid(state.recipient.aci.orNull()?.toString())?.let {
+          _actions.send(ConversationSettingsAction.CopyTextToClipboard(it))
+        }
+      }
+      IndividualSettingsEvent.CopyPniClicked -> {
+        SignalUuidRules.copyableUuid(state.recipient.pni.orNull()?.toString())?.let {
+          _actions.send(ConversationSettingsAction.CopyTextToClipboard(it))
+        }
       }
       IndividualSettingsEvent.MessageClicked -> {
         _actions.send(ConversationSettingsAction.OpenConversation(recipientId, state.threadId))

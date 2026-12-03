@@ -39,6 +39,7 @@ import org.thoughtcrime.securesms.database.MentionTable;
 import org.thoughtcrime.securesms.database.MessageTable;
 import org.thoughtcrime.securesms.database.OneTimePreKeyTable;
 import org.thoughtcrime.securesms.database.PendingRetryReceiptTable;
+import org.thoughtcrime.securesms.database.PetasosChatCaptureTable;
 import org.thoughtcrime.securesms.database.PetasosNotesTable;
 import org.thoughtcrime.securesms.database.PollTables;
 import org.thoughtcrime.securesms.database.ReactionTable;
@@ -115,7 +116,12 @@ public class FullBackupExporter extends FullBackupBase {
       PetasosNotesTable.TABLE_NAME,
       PetasosNotesTable.REFERENCE_TABLE_NAME,
       PetasosNotesTable.TAG_TABLE_NAME,
-      PetasosNotesTable.FTS_TABLE_NAME
+      PetasosNotesTable.FTS_TABLE_NAME,
+      PetasosChatCaptureTable.TABLE_NAME,
+      PetasosChatCaptureTable.TAG_TABLE,
+      PetasosChatCaptureTable.MESSAGE_TABLE,
+      PetasosChatCaptureTable.REACTION_TABLE,
+      PetasosChatCaptureTable.IMAGE_TABLE
   );
 
   public static BackupEvent export(@NonNull Context context,

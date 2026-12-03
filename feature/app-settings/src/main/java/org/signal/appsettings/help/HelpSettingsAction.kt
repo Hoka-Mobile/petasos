@@ -22,6 +22,11 @@ sealed interface HelpSettingsAction {
   /** Copy [versionName] to the clipboard. */
   data class CopyVersionToClipboard(val versionName: String) : HelpSettingsAction
 
+  /** Copy a Signal UUID. [value] is omitted from logs. */
+  data class CopyUuidToClipboard(val value: String) : HelpSettingsAction {
+    override fun toString(): String = "CopyUuidToClipboard(length=${value.length})"
+  }
+
   /** Ask the user to confirm disabling logging and deleting the existing log. */
   data object ConfirmDisableDebugLogging : HelpSettingsAction
 

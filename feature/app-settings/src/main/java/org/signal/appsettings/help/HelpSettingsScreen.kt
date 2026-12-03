@@ -41,6 +41,9 @@ object HelpSettingsTestTags {
   const val ROW_APP_UPDATES = "row-app-updates"
   const val ROW_DEBUG_LOGGING = "row-debug-logging"
   const val ROW_DEVELOPER_OPTIONS = "row-developer-options"
+  const val ROW_SHOW_SIGNAL_UUIDS = "row-show-signal-uuids"
+  const val ROW_OWN_ACI = "row-own-aci"
+  const val ROW_OWN_PNI = "row-own-pni"
   const val ROW_DEBUG_LOG = "row-debug-log"
   const val ROW_LICENSES = "row-licenses"
   const val ROW_PROJECT_LOG = "row-project-log"
@@ -145,6 +148,40 @@ fun HelpSettingsScreen(
         )
       }
 
+      if (state.developerOptionsEnabled) {
+        item {
+          Rows.ToggleRow(
+            checked = state.showSignalUuids,
+            text = stringResource(R.string.HelpSettingsFragment__show_signal_uuids),
+            label = stringResource(R.string.HelpSettingsFragment__show_signal_uuids_summary),
+            onCheckChanged = { onEvent(HelpSettingsEvent.ShowSignalUuidsChanged(it)) },
+            modifier = Modifier.testTag(HelpSettingsTestTags.ROW_SHOW_SIGNAL_UUIDS)
+          )
+        }
+      }
+
+      if (state.developerOptionsEnabled && state.showSignalUuids) {
+        item {
+          Rows.TextRow(
+            text = stringResource(R.string.HelpSettingsFragment__your_signal_uuid),
+            label = state.ownAci ?: stringResource(R.string.HelpSettingsFragment__signal_uuid_unavailable),
+            enabled = state.ownAci != null,
+            onClick = { onEvent(HelpSettingsEvent.CopyOwnAciClicked) },
+            modifier = Modifier.testTag(HelpSettingsTestTags.ROW_OWN_ACI)
+          )
+        }
+
+        item {
+          Rows.TextRow(
+            text = stringResource(R.string.HelpSettingsFragment__your_pni),
+            label = state.ownPni ?: stringResource(R.string.HelpSettingsFragment__signal_uuid_unavailable),
+            enabled = state.ownPni != null,
+            onClick = { onEvent(HelpSettingsEvent.CopyOwnPniClicked) },
+            modifier = Modifier.testTag(HelpSettingsTestTags.ROW_OWN_PNI)
+          )
+        }
+      }
+
       item {
         Rows.TextRow(
           enabled = state.logEnabled,
@@ -191,7 +228,8 @@ fun HelpSettingsScreen(
 private fun HelpSettingsState.Snackbar.message(): String? {
   return when (this) {
     HelpSettingsState.Snackbar.None -> null
-    HelpSettingsState.Snackbar.VersionCopied -> stringResource(R.string.HelpSettingsFragment__copied_to_clipboard)
+    HelpSettingsState.Snackbar.VersionCopied,
+    HelpSettingsState.Snackbar.UuidCopied -> stringResource(R.string.HelpSettingsFragment__copied_to_clipboard)
   }
 }
 

@@ -58,6 +58,11 @@ sealed interface ConversationSettingsAction {
   /** Open the internal details screen, which only internal users ever see. */
   data class NavigateToInternalDetails(val recipientId: RecipientId) : ConversationSettingsAction
 
+  /** Copy [value] to the clipboard. The payload is omitted from logs. */
+  data class CopyTextToClipboard(val value: String) : ConversationSettingsAction {
+    override fun toString(): String = "CopyTextToClipboard(length=${value.length})"
+  }
+
   /** Open the conversation, optionally with search already running. */
   data class OpenConversation(val recipientId: RecipientId, val threadId: Long, val withSearchOpen: Boolean = false) : ConversationSettingsAction
 

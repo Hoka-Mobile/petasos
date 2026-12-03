@@ -44,6 +44,7 @@ import org.thoughtcrime.securesms.database.model.GroupRecord
 import org.thoughtcrime.securesms.database.model.IdentityRecord
 import org.thoughtcrime.securesms.database.model.StoryViewState
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.developer.SignalUuidRules
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.GroupProtoUtil
 import org.thoughtcrime.securesms.groups.GroupsInCommonRepository
@@ -80,6 +81,13 @@ class ConversationSettingsRepository(
 
   fun isInternalRecipientDetailsEnabled(): Boolean {
     return SignalStore.internal.recipientDetails
+  }
+
+  fun isShowSignalUuidsEnabled(): Boolean {
+    return SignalUuidRules.isVisible(
+      developerOptionsEnabled = SignalStore.molly.developerOptionsEnabled,
+      showSignalUuids = SignalStore.molly.showSignalUuids
+    )
   }
 
   fun isStarredMessagesEnabled(): Boolean {

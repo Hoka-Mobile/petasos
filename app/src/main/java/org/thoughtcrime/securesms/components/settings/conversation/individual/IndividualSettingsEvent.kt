@@ -34,6 +34,12 @@ sealed interface IndividualSettingsEvent {
   /** The user tapped the internal details button, which only internal users ever see. */
   data object InternalDetailsClicked : IndividualSettingsEvent
 
+  /** Copy this recipient's ACI. */
+  data object CopyAciClicked : IndividualSettingsEvent
+
+  /** Copy this recipient's PNI. */
+  data object CopyPniClicked : IndividualSettingsEvent
+
   /** The user tapped the message button, which opens the conversation. */
   data object MessageClicked : IndividualSettingsEvent
 

@@ -29,6 +29,10 @@ class HelpSettingsViewModel(
   private val setLogEnabled: (Boolean) -> Unit,
   private val getDeveloperOptionsEnabled: () -> Boolean = { false },
   private val setDeveloperOptionsEnabled: (Boolean) -> Unit = {},
+  private val getShowSignalUuids: () -> Boolean = { false },
+  private val setShowSignalUuids: (Boolean) -> Unit = {},
+  private val getOwnAci: () -> String? = { null },
+  private val getOwnPni: () -> String? = { null },
   versionName: String,
   showAppUpdates: Boolean = false,
   showProjectLog: Boolean = false,
@@ -45,7 +49,10 @@ class HelpSettingsViewModel(
       logEnabled = getLogEnabled(),
       showAppUpdates = showAppUpdates,
       showProjectLog = showProjectLog,
-      developerOptionsEnabled = getDeveloperOptionsEnabled()
+      developerOptionsEnabled = getDeveloperOptionsEnabled(),
+      showSignalUuids = getShowSignalUuids(),
+      ownAci = getOwnAci(),
+      ownPni = getOwnPni()
     )
   )
   private val _actions = Channel<HelpSettingsAction>(Channel.BUFFERED)
@@ -73,8 +80,30 @@ class HelpSettingsViewModel(
       }
       is HelpSettingsEvent.DeveloperOptionsChanged -> {
         setDeveloperOptionsEnabled(event.enabled)
-        _state.update { it.copy(developerOptionsEnabled = event.enabled) }
+        if (!event.enabled) {
+          setShowSignalUuids(false)
+        }
+        _state.update {
+          it.copy(
+            developerOptionsEnabled = event.enabled,
+            showSignalUuids = if (event.enabled) getShowSignalUuids() else false,
+            ownAci = getOwnAci(),
+            ownPni = getOwnPni()
+          )
+        }
       }
+      is HelpSettingsEvent.ShowSignalUuidsChanged -> {
+        setShowSignalUuids(event.enabled)
+        _state.update {
+          it.copy(
+            showSignalUuids = event.enabled,
+            ownAci = getOwnAci(),
+            ownPni = getOwnPni()
+          )
+        }
+      }
+      HelpSettingsEvent.CopyOwnAciClicked -> copyUuid(getOwnAci())
+      HelpSettingsEvent.CopyOwnPniClicked -> copyUuid(getOwnPni())
       HelpSettingsEvent.DisableDebugLoggingConfirmed -> applyLogEnabled(false)
       HelpSettingsEvent.DebugLogClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.HelpRoute.DebugLog)
       HelpSettingsEvent.LicensesClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.HelpRoute.Licenses)
@@ -89,9 +118,18 @@ class HelpSettingsViewModel(
     _state.update {
       it.copy(
         logEnabled = getLogEnabled(),
-        developerOptionsEnabled = getDeveloperOptionsEnabled()
+        developerOptionsEnabled = getDeveloperOptionsEnabled(),
+        showSignalUuids = getShowSignalUuids(),
+        ownAci = getOwnAci(),
+        ownPni = getOwnPni()
       )
     }
+  }
+
+  private suspend fun copyUuid(value: String?) {
+    val copyable = value?.trim()?.takeIf { it.isNotEmpty() } ?: return
+    _actions.send(HelpSettingsAction.CopyUuidToClipboard(copyable))
+    _state.update { it.copy(snackbar = HelpSettingsState.Snackbar.UuidCopied) }
   }
 
   private fun applyLogEnabled(enabled: Boolean) {

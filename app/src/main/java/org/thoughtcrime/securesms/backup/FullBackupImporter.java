@@ -40,6 +40,7 @@ import org.thoughtcrime.securesms.database.KyberPreKeyTable;
 import org.thoughtcrime.securesms.database.LastResortKeyTupleTable;
 import org.thoughtcrime.securesms.database.MessageTable;
 import org.thoughtcrime.securesms.database.OneTimePreKeyTable;
+import org.thoughtcrime.securesms.database.PetasosChatCaptureTable;
 import org.thoughtcrime.securesms.database.PetasosNotesTable;
 import org.thoughtcrime.securesms.database.SearchTable;
 import org.thoughtcrime.securesms.database.SignedPreKeyTable;
@@ -604,7 +605,7 @@ public class FullBackupImporter extends FullBackupBase {
    */
   @VisibleForTesting
   static boolean shouldDropTable(@NonNull String table, boolean excludeKeyTables) {
-    if (PetasosNotesTable.isNotesTableName(table)) {
+    if (PetasosNotesTable.isNotesTableName(table) || PetasosChatCaptureTable.isChatCaptureTableName(table)) {
       return false;
     }
     return !(excludeKeyTables && KEY_TABLES.contains(table));
@@ -616,7 +617,7 @@ public class FullBackupImporter extends FullBackupBase {
    */
   @VisibleForTesting
   static boolean shouldIgnoreStatement(@NonNull String sql) {
-    return PetasosNotesTable.isNotesStatement(sql);
+    return PetasosNotesTable.isNotesStatement(sql) || PetasosChatCaptureTable.isChatCaptureStatement(sql);
   }
 
   /**

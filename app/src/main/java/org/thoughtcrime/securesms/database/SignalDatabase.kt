@@ -81,6 +81,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
   val attachmentMetadataTable: AttachmentMetadataTable = AttachmentMetadataTable(context, this)
   val carelessWhisperProbeTable: CarelessWhisperProbeTable = CarelessWhisperProbeTable(context, this)
   val petasosNotesTable: PetasosNotesTable = PetasosNotesTable(context, this) // PETASOS: on-device notes
+  val petasosChatCaptureTable: PetasosChatCaptureTable = PetasosChatCaptureTable(context, this) // PETASOS: local chat captures
 
   override fun onOpen(db: net.zetetic.database.sqlcipher.SQLiteDatabase) {
     db.setForeignKeyConstraintsEnabled(true)
@@ -145,6 +146,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     db.execSQL(AttachmentMetadataTable.CREATE_TABLE)
     db.execSQL(CarelessWhisperProbeTable.CREATE_TABLE)
     executeStatements(db, PetasosNotesTable.CREATE_TABLES) // PETASOS: on-device notes
+    executeStatements(db, PetasosChatCaptureTable.CREATE_TABLES) // PETASOS: local chat captures
 
     executeStatements(db, RecipientTable.CREATE_INDEXS)
     executeStatements(db, MessageTable.CREATE_INDEXS)
@@ -172,6 +174,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     executeStatements(db, PollTables.CREATE_INDEXES)
     executeStatements(db, CarelessWhisperProbeTable.CREATE_INDEXES)
     executeStatements(db, PetasosNotesTable.CREATE_INDEXES) // PETASOS: on-device notes
+    executeStatements(db, PetasosChatCaptureTable.CREATE_INDEXES) // PETASOS: local chat captures
 
     executeStatements(db, MessageSendLogTables.CREATE_TRIGGERS)
 
@@ -459,6 +462,12 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     @get:JvmName("petasosNotes")
     val petasosNotes: PetasosNotesTable
       get() = instance!!.petasosNotesTable
+
+    /** PETASOS: local chat-capture snapshots. Never synced, sent, or exported. */
+    @get:JvmStatic
+    @get:JvmName("petasosChatCaptures")
+    val petasosChatCaptures: PetasosChatCaptureTable
+      get() = instance!!.petasosChatCaptureTable
 
     @get:JvmStatic
     @get:JvmName("notificationProfiles")

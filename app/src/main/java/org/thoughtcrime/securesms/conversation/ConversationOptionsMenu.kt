@@ -209,6 +209,9 @@ internal object ConversationOptionsMenu {
       if (menu.findItem(R.id.menu_petasos_notes) == null) {
         menu.add(Menu.NONE, R.id.menu_petasos_notes, Menu.NONE, R.string.PetasosNotes__notes_about_chat)
       }
+      if (menu.findItem(R.id.menu_petasos_chat_capture) == null) {
+        menu.add(Menu.NONE, R.id.menu_petasos_chat_capture, Menu.NONE, R.string.ChatCapture__chat_capture)
+      }
 
       callback.onOptionsMenuCreated(menu)
     }
@@ -248,6 +251,7 @@ internal object ConversationOptionsMenu {
           val snapshot = callback.getSnapshot()
           snapshot.recipient?.let { callback.handleOpenNotes(it.id, snapshot.threadId) }
         }
+        R.id.menu_petasos_chat_capture -> callback.handleChatCapture()
         R.id.edittext_bold,
         R.id.edittext_italic,
         R.id.edittext_strikethrough,
@@ -324,5 +328,8 @@ internal object ConversationOptionsMenu {
 
     /** PETASOS: opens on-device notes about this chat. Default no-op so other implementers need no change. */
     fun handleOpenNotes(recipientId: RecipientId, threadId: Long) = Unit
+
+    /** PETASOS: start a local chat capture of the messages currently on screen. */
+    fun handleChatCapture() = Unit
   }
 }

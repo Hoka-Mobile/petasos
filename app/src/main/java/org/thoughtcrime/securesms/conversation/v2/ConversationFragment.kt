@@ -341,6 +341,8 @@ import org.thoughtcrime.securesms.mms.SlideFactory
 import org.thoughtcrime.securesms.mms.StickerSlide
 import org.thoughtcrime.securesms.mms.VideoSlide
 import org.thoughtcrime.securesms.nicknames.NicknameActivity
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureRepository
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureRules
 import org.thoughtcrime.securesms.notes.PetasosNotesActivity
 import org.thoughtcrime.securesms.notifications.v2.ConversationId
 import org.thoughtcrime.securesms.polls.Poll
@@ -612,6 +614,8 @@ class ConversationFragment :
   private var animationsAllowed = false
   private var pinnedShortcutReceiver: BroadcastReceiver? = null
   private var searchMenuItem: MenuItem? = null
+
+  private var chatCaptureMode: Boolean = false
 
   private var isSearchRequested: Boolean = false
     set(value) {
@@ -1588,6 +1592,7 @@ class ConversationFragment :
   }
 
   private fun finishActionMode() {
+    chatCaptureMode = false
     viewModel.setIsInActionMode(false)
 
     if (actionModeTopBarStub.resolved()) {
@@ -3211,6 +3216,17 @@ class ConversationFragment :
       return
     }
 
+    if (chatCaptureMode) {
+      val items = arrayListOf(
+        ActionItem(CoreUiR.drawable.symbol_save_android_24, resources.getString(R.string.ChatCapture__save)) {
+          saveChatCapture()
+        }
+      )
+      bottomActionBar.setItems(items)
+      setBottomActionBarVisibility(true)
+      return
+    }
+
     val recipient = viewModel.recipientSnapshot ?: return
     val menuState = MenuState.getMenuState(
       recipient,
@@ -3596,6 +3612,54 @@ class ConversationFragment :
 
   private fun handleCopyMessage(messageParts: Set<MultiselectPart>) {
     viewModel.copyToClipboard(requireContext(), messageParts).subscribe().addTo(disposables)
+  }
+
+  private fun startChatCapture() {
+    if (isActionModeStarted()) {
+      finishActionMode()
+    }
+    val range = ChatCaptureRules.visibleAdapterRange(
+      firstVisible = layoutManager.findFirstVisibleItemPosition(),
+      lastVisible = layoutManager.findLastVisibleItemPosition(),
+      itemCount = adapter.itemCount
+    )
+    if (range == null) {
+      Toast.makeText(requireContext(), R.string.ChatCapture__nothing_on_screen, Toast.LENGTH_SHORT).show()
+      return
+    }
+    adapter.clearSelection()
+    for (position in range) {
+      val message = adapter.getConversationMessage(position) ?: continue
+      if (message.messageRecord.isInMemoryMessageRecord) continue
+      adapter.addToSelection(message.multiselectCollection.toSet())
+    }
+    if (adapter.selectedItems.isEmpty()) {
+      Toast.makeText(requireContext(), R.string.ChatCapture__nothing_on_screen, Toast.LENGTH_SHORT).show()
+      return
+    }
+    chatCaptureMode = true
+    startActionMode()
+  }
+
+  private fun saveChatCapture() {
+    val recipient = viewModel.recipientSnapshot ?: return
+    val messages = adapter.selectedItems
+      .map { it.conversationMessage }
+      .distinctBy { it.messageRecord.id }
+    viewLifecycleOwner.lifecycleScope.launch {
+      try {
+        ChatCaptureRepository(requireContext().applicationContext).save(
+          threadId = viewModel.threadId,
+          recipientId = recipient.id,
+          chatTitle = recipient.getDisplayName(requireContext()),
+          conversationMessages = messages
+        )
+        Toast.makeText(requireContext(), R.string.ChatCapture__saved, Toast.LENGTH_SHORT).show()
+        finishActionMode()
+      } catch (_: Exception) {
+        Toast.makeText(requireContext(), R.string.ChatCapture__save_failed, Toast.LENGTH_SHORT).show()
+      }
+    }
   }
 
   private fun handleResend(conversationMessage: ConversationMessage) {
@@ -5061,6 +5125,10 @@ class ConversationFragment :
 
     override fun handleOpenNotes(recipientId: RecipientId, threadId: Long) {
       startActivity(PetasosNotesActivity.createIntent(requireContext(), recipientId, threadId))
+    }
+
+    override fun handleChatCapture() {
+      startChatCapture()
     }
   }
 

@@ -42,6 +42,10 @@ fun HelpSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) 
       setLogEnabled = { SignalStore.molly.logEnabled = it },
       getDeveloperOptionsEnabled = { SignalStore.molly.developerOptionsEnabled },
       setDeveloperOptionsEnabled = { SignalStore.molly.developerOptionsEnabled = it },
+      getShowSignalUuids = { SignalStore.molly.showSignalUuids },
+      setShowSignalUuids = { SignalStore.molly.showSignalUuids = it },
+      getOwnAci = { SignalStore.account.aci?.toString() },
+      getOwnPni = { SignalStore.account.pni?.toString() },
       versionName = ApkInfo.versionName,
       showAppUpdates = AppSettingsRepository.showAppUpdates(),
       showProjectLog = PetasosFlags.projectLog,
@@ -60,6 +64,7 @@ fun HelpSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) 
       HelpSettingsAction.OpenWebsite -> CommunicationActions.openBrowserLink(context, websiteUrl)
       HelpSettingsAction.OpenSupportCenter -> CommunicationActions.openBrowserLink(context, supportCenterUrl)
       is HelpSettingsAction.CopyVersionToClipboard -> Util.copyToClipboard(context, action.versionName)
+      is HelpSettingsAction.CopyUuidToClipboard -> Util.copyToClipboard(context, action.value)
       HelpSettingsAction.ConfirmDisableDebugLogging -> {
         MaterialAlertDialogBuilder(context)
           .setMessage(R.string.HelpSettingsFragment_disable_and_delete_debug_log)

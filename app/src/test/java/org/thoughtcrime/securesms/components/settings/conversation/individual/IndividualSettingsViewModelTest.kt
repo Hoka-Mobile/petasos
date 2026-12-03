@@ -36,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.signal.core.models.ServiceId.ACI
 import org.signal.core.models.badges.Badge
 import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.recipients.RecipientId
@@ -56,6 +57,7 @@ import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason
 import org.thoughtcrime.securesms.groups.ui.GroupChangeResult
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.testing.CoroutineDispatcherRule
+import java.util.Optional
 import org.signal.core.util.Result as CoreResult
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +78,7 @@ class IndividualSettingsViewModelTest {
     every { repository.isDeprecatedOrUnregistered() } returns false
     every { repository.isStarredMessagesEnabled() } returns false
     every { repository.isInternalRecipientDetailsEnabled() } returns false
+    every { repository.isShowSignalUuidsEnabled() } returns false
     every { repository.isStoriesFeatureEnabled() } returns false
     every { repository.isBlockable(any()) } returns true
     every { repository.observeRecipient(RECIPIENT_ID) } returns recipientFlow
@@ -463,6 +466,20 @@ class IndividualSettingsViewModelTest {
     viewModel.onEvent(IndividualSettingsEvent.InternalDetailsClicked)
 
     assertEquals(ConversationSettingsAction.NavigateToInternalDetails(RECIPIENT_ID), actions.single())
+  }
+
+  @Test
+  fun `copy aci copies the recipient aci`() = runTest(testDispatcher) {
+    val aci = "11111111-1111-1111-1111-111111111111"
+    val aciId = mockk<ACI>(relaxed = true)
+    every { aciId.toString() } returns aci
+    every { recipientFlow.value.aci } returns Optional.of(aciId)
+    val viewModel = createViewModel()
+    val actions = collectActions(viewModel)
+
+    viewModel.onEvent(IndividualSettingsEvent.CopyAciClicked)
+
+    assertEquals(ConversationSettingsAction.CopyTextToClipboard(aci), actions.single())
   }
 
   @Test
