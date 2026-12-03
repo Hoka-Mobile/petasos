@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preferences__network">Network</string>
+    <string name="preferences_appearance__dynamic_colors">Dynamic Colors</string>
+    <string name="preferences_appearance__use_system_colors_for_the_app_theme">Use system colors for the app\'s theme</string>
+    <string name="HelpSettingsFragment__molly_im_website">Petasos.im website</string>
+    <string name="preferences__enable_debug_log">Enable debug log</string>
+    <string name="HelpSettingsFragment__developer_options">Developer options</string>
+    <string name="HelpSettingsFragment__developer_options_summary">Show Labs and Internal preferences. Keep this off unless you need unfinished tools.</string>
+    <string name="OfflineMaps__title">Offline maps</string>
+    <string name="OfflineMaps__summary">Download New Zealand map tiles for in-app directions without live tile traffic</string>
+    <string name="OfflineMaps__download_nz">Download New Zealand (overview + towns)</string>
+    <string name="OfflineMaps__download_progress">Downloading offline maps… %1$d%%</string>
+    <string name="OfflineMaps__downloaded">Offline New Zealand maps ready</string>
+    <string name="OfflineMaps__not_downloaded">No offline map pack yet</string>
+    <string name="OfflineMaps__delete">Delete offline maps</string>
+    <string name="OfflineMaps__offline_only">Prefer offline tiles only</string>
+    <string name="OfflineMaps__offline_only_summary">Skip live tile downloads when a pack is installed (reduces network fingerprinting)</string>
+    <string name="OfflineMaps__failed">Offline map download failed. Try again on Wi‑Fi.</string>
+    <string name="OfflineMaps__graphene_note">Built for GrapheneOS: no Google Maps SDK, encrypted tile storage, in-app OSM routing.</string>
+    <string name="CollieSettings__offline_maps">Offline maps</string>
+    <string name="preferences__block_unknown">Block unknown</string>
+    <string name="preferences__block_users_youve_never_been_in_contact_with_and_who_are_not_saved_in_your_contacts">Block users you\'ve never been in contact with and who are not saved in your contacts.</string>
+    <string name="preferences__passphrase_lock">Database encryption</string>
+    <string name="preferences__protect_molly_database_with_a_passphrase">Protect Petasos\'s database with a passphrase</string>
+    <string name="preferences__automatic_lockdown">Automatic lockdown</string>
+    <string name="preferences__device_lock_timeout">Device lock timeout</string>
+    <string name="PrivacySettingsFragment_data_at_rest">Data at rest</string>
+    <string name="AppProtectionPreferenceFragment_instant">Instant</string>
+    <string name="PrivacySettingsFragment__lock_molly_access_with_fingerprint_or_face_recognition">Lock Petasos access with fingerprint or face recognition</string>
+    <string name="PrivacySettingsFragment__no_biometric_features_available_on_this_device">No biometric features available on this device</string>
+    <string name="PrivacySettingsFragment__please_first_setup_your_biometrics_in_android_settings">Please set up your biometrics in Android settings first</string>
+    <!-- Petasos -->
+    <string name="preferences_appearance__navigation_bar">Navigation bar</string>
+    <string name="HelpSettingsFragment_for_updates_please_check_your_app_store">For updates, please check your app store. This version does not include an in-app updater.</string>
+    <string name="EnableAppUpdatesMegaphone_check_for_updates">Check for updates</string>
+    <string name="AppUpdatesSettingsFragment__last_checked_s">Last checked: %s</string>
+    <string name="CollieUpdates__check_automatically">Check for Petasos updates</string>
+    <string name="CollieUpdates__check_automatically_summary">Notify me when a new recommended release is available</string>
+    <string name="CollieUpdates__browser_handoff">Updates open on Petasos’s official GitHub page in your browser. Your browser uses its own connection settings. Android checks the app’s signature when you install an update.</string>
+    <string name="CollieUpdates__view_release">Petasos %1$s is available</string>
+    <string name="CollieUpdates__open_official_release">View the official release in your browser</string>
+    <string name="CollieUpdates__check_failed">The last update check failed. Try again when you can connect.</string>
+    <string name="preferences_network__check_connection">Check connection</string>
+</resources>

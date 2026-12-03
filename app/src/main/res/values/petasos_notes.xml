@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PETASOS: on-device Notes. Kept in its own file to avoid strings.xml merge conflicts between lanes. -->
+<resources>
+    <item name="menu_petasos_notes" type="id" />
+
+    <string name="PetasosNotes__notes">Notes</string>
+    <string name="PetasosNotes__notes_about_chat">Notes about this chat</string>
+    <string name="PetasosNotes__private_banner">Only on this phone, encrypted with your messages. Never sent, synced, or included in chat backups.</string>
+    <string name="PetasosNotes__search_notes">Search notes, tags and people</string>
+    <string name="PetasosNotes__clear_search">Clear search</string>
+    <string name="PetasosNotes__new_note">New note</string>
+    <string name="PetasosNotes__empty_title">No notes yet</string>
+    <string name="PetasosNotes__empty_body">Jot down gift ideas, things to follow up, or anything you want to remember about the people you talk to.</string>
+    <string name="PetasosNotes__no_results">No matching notes</string>
+    <string name="PetasosNotes__all">All</string>
+    <string name="PetasosNotes__this_chat_only">This chat only</string>
+    <string name="PetasosNotes__untitled">Untitled</string>
+    <string name="PetasosNotes__title_hint">Title</string>
+    <string name="PetasosNotes__body_hint">Note</string>
+    <string name="PetasosNotes__linked">Linked</string>
+    <string name="PetasosNotes__link_person_or_chat">Link person or chat</string>
+    <string name="PetasosNotes__tags">Tags</string>
+    <string name="PetasosNotes__add_tag_hint">Add tag</string>
+    <string name="PetasosNotes__add_tag">Add tag</string>
+    <string name="PetasosNotes__remove">Remove</string>
+    <string name="PetasosNotes__delete_note">Delete note</string>
+    <string name="PetasosNotes__delete_note_question">Delete this note?</string>
+    <string name="PetasosNotes__delete_note_body">It will be erased from this phone. This can\'t be undone.</string>
+    <string name="PetasosNotes__delete">Delete</string>
+    <string name="PetasosNotes__cancel">Cancel</string>
+    <string name="PetasosNotes__done">Done</string>
+    <string name="PetasosNotes__save">Save</string>
+    <string name="PetasosNotes__saved">Saved</string>
+    <string name="PetasosNotes__chats">Chats</string>
+    <string name="PetasosNotes__people">People</string>
+    <string name="PetasosNotes__search_people_and_chats">Search</string>
+    <string name="PetasosNotes__chat">Chat</string>
+    <string name="PetasosNotes__person">Person</string>
+    <string name="PetasosNotes__open_chat">Open chat</string>
+    <string name="PetasosNotes__edited">Edited %1$s</string>
+    <string name="PetasosNotes__nothing_found">Nothing found</string>
+</resources>

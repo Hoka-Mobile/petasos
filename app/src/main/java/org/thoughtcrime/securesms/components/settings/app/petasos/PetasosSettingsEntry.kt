@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Petasos contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.components.settings.app.petasos
+
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.signal.appsettings.petasos.PetasosSettingsScreen
+import org.signal.appsettings.routes.AppSettingsNavigationEvent
+import org.signal.appsettings.routes.AppSettingsRoute
+import org.signal.appsettings.routes.navigateTo
+import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.components.settings.app.AppSettingsRepository
+import org.thoughtcrime.securesms.components.settings.app.labs.LabsSettingsViewModel
+import org.thoughtcrime.securesms.flags.PetasosFlags
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.osm.OfflineMapsActivity
+import org.thoughtcrime.securesms.pin.RecoveryPinGuard
+
+/** Reuses the existing Labs preferences and toggle handling for Petasos's selected features. */
+@Composable
+fun PetasosSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) {
+  val viewModel: LabsSettingsViewModel = viewModel { LabsSettingsViewModel(parentEventEmitter) }
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  var recoveryPinGuardEnabled by remember { mutableStateOf(SignalStore.pin.recoveryPinGuardEnabled) }
+  var protectBackupKey by remember { mutableStateOf(BackupKeyAuthentication.isEnabled(context)) }
+  val authenticate = rememberBackupKeyPhoneAuthentication(stringResource(R.string.RemoteBackupsSettingsFragment__unlock_to_view_backup_key))
+
+  PetasosSettingsScreen(
+    state = state,
+    onEvent = viewModel::onEvent,
+    showAppUpdates = PetasosFlags.appUpdatesInCollieSettings && AppSettingsRepository.showAppUpdates(),
+    showGroupPrivacy = PetasosFlags.groupAdmission,
+    showHardening = PetasosFlags.hardeningSettings,
+    onAppUpdatesClick = { parentEventEmitter.navigateTo(AppSettingsRoute.AppUpdates) },
+    onGroupPrivacyClicked = { parentEventEmitter.navigateTo(AppSettingsRoute.CollieRoute.GroupPrivacy) },
+    recoveryPinGuardEnabled = recoveryPinGuardEnabled,
+    onRecoveryPinGuardChanged = { desired ->
+      RecoveryPinGuard.verify(context) {
+        SignalStore.pin.recoveryPinGuardEnabled = desired
+        recoveryPinGuardEnabled = desired
+      }
+    },
+    protectBackupKey = protectBackupKey,
+    onProtectBackupKeyChanged = { desired ->
+      authenticate {
+        BackupKeyAuthentication.setEnabled(context, desired)
+        protectBackupKey = desired
+      }
+    },
+    onOfflineMapsClicked = {
+      context.startActivity(Intent(context, OfflineMapsActivity::class.java))
+    }
+  )
+}

@@ -1,0 +1,199 @@
+/*
+ * Copyright 2026 Molly Instant Messenger
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.keyvalue
+
+import android.content.Context
+import org.signal.core.util.StringStringSerializer
+import org.signal.storage.keyvalue.KeyValueStore
+import org.signal.storage.keyvalue.LegacySharedPrefs
+import org.signal.storage.keyvalue.SignalStoreValues
+import org.signal.storage.keyvalue.booleanValue
+import org.signal.storage.keyvalue.integerValue
+import org.signal.storage.keyvalue.longValue
+import org.signal.storage.keyvalue.stringValue
+import org.signal.storage.protos.SignalStoreList
+import org.thoughtcrime.securesms.BuildConfig
+import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.net.ProxyType
+import org.thoughtcrime.securesms.preferences.widgets.PassphraseLockTriggerPreference
+import java.util.concurrent.TimeUnit
+
+/** Molly-owned settings that are needed only after unlock and can safely live in the encrypted SignalStore database. */
+class MollyValues internal constructor(store: KeyValueStore, private val context: Context) : SignalStoreValues(store) {
+  companion object {
+    private const val LEGACY_MIGRATION_COMPLETE = "molly.legacy_preferences_migrated"
+
+    const val LOG_ENABLED = "pref_log_enabled"
+    const val UPDATE_APK_ENABLED = "pref_update_apk_enabled"
+    const val UPDATE_APK_INCLUDE_BETA = "pref_update_apk_include_beta"
+    const val BLOCK_UNKNOWN = "pref_block_unknown"
+    const val BACKUP_INTERVAL = "pref_backup_interval"
+    const val BACKUP_MAX_FILES = "pref_backup_max_files"
+    const val ROUND_SYNC_ENABLED = "pref_backup_round_sync_enabled"
+    const val ROUND_SYNC_TASK_ID = "pref_backup_round_sync_task_id"
+    const val PROXY_TYPE = "pref_proxy_type"
+    const val PROXY_SOCKS_HOST = "pref_proxy_socks_host"
+    const val PROXY_SOCKS_PORT = "pref_proxy_socks_port"
+    const val NETWORK_CONFIG_SEEN = "pref_network_config_seen"
+    const val PASSPHRASE_LOCK_TIMEOUT = "pref_passphrase_lock_timeout"
+    const val PASSPHRASE_LOCK_TRIGGER = "pref_passphrase_lock_trigger"
+
+    /** Delay and suppress silent delivery receipts used by Careless Whisper RTT probes. */
+    const val RECEIPT_TIMING_OBFUSCATION = "privacy.receipt.timing.obfuscation"
+    /** Strip OEM/OS ICC color profiles from outbound images. */
+    const val STRIP_OUTBOUND_IMAGE_OS_IDENTIFIERS = "privacy.strip.outbound.image.os.identifiers"
+    /** Notify when rapid silent probes look like a Careless Whisper attack. */
+    const val NOTIFY_CARELESS_WHISPER_PROBES = "privacy.careless.whisper.notify"
+    /** Skip automatic media downloads for muted group chats (saves CPU/network). */
+    const val SKIP_MUTED_GROUP_BACKGROUND_MEDIA = "chats.skip.muted.group.background.media"
+    /** Show Labs / Internal developer tools on the settings home screen. Default off for GrapheneOS users. */
+    const val DEVELOPER_OPTIONS_ENABLED = "help.developer.options.enabled"
+    /** Prefer downloaded offline map tiles and skip live tile fetches when possible. */
+    const val OFFLINE_MAPS_ONLY = "maps.offline.only"
+    const val OFFLINE_MAPS_NZ_READY = "maps.offline.nz.ready"
+    const val OFFLINE_MAPS_AUCKLAND_READY = "maps.offline.auckland.ready"
+    const val OFFLINE_MAPS_NZ_BYTES = "maps.offline.nz.bytes"
+  }
+
+  init {
+    migrateLegacySharedPrefs()
+  }
+
+  var logEnabled: Boolean by booleanValue(LOG_ENABLED, true)
+  var updateApkEnabled: Boolean by booleanValue(UPDATE_APK_ENABLED, BuildConfig.MANAGE_COLLIE_UPDATES)
+  var updateApkIncludeBetaEnabled: Boolean by booleanValue(UPDATE_APK_INCLUDE_BETA, false)
+  var blockUnknownEnabled: Boolean by booleanValue(BLOCK_UNKNOWN, false)
+  var backupInterval: Long by longValue(BACKUP_INTERVAL, TimeUnit.DAYS.toMillis(1))
+  var backupMaxFiles: Int by integerValue(BACKUP_MAX_FILES, 2)
+  var roundSyncEnabled: Boolean by booleanValue(ROUND_SYNC_ENABLED, false)
+  var roundSyncTaskId: Int by integerValue(ROUND_SYNC_TASK_ID, -1)
+  var hasSeenNetworkConfig: Boolean by booleanValue(NETWORK_CONFIG_SEEN, true)
+  var passphraseLockTimeout: Long by longValue(PASSPHRASE_LOCK_TIMEOUT, 0)
+
+  var receiptTimingObfuscationEnabled: Boolean by booleanValue(RECEIPT_TIMING_OBFUSCATION, true)
+  var stripOutboundImageOsIdentifiers: Boolean by booleanValue(STRIP_OUTBOUND_IMAGE_OS_IDENTIFIERS, true)
+  var notifyCarelessWhisperProbes: Boolean by booleanValue(NOTIFY_CARELESS_WHISPER_PROBES, true)
+  var skipMutedGroupBackgroundMedia: Boolean by booleanValue(SKIP_MUTED_GROUP_BACKGROUND_MEDIA, true)
+  var developerOptionsEnabled: Boolean by booleanValue(DEVELOPER_OPTIONS_ENABLED, false)
+  var offlineMapsOnly: Boolean by booleanValue(OFFLINE_MAPS_ONLY, false)
+  var offlineMapsNzReady: Boolean by booleanValue(OFFLINE_MAPS_NZ_READY, false)
+  var offlineMapsAucklandReady: Boolean by booleanValue(OFFLINE_MAPS_AUCKLAND_READY, false)
+  var offlineMapsNzBytes: Long by longValue(OFFLINE_MAPS_NZ_BYTES, 0L)
+
+  var proxyType: ProxyType
+    get() = ProxyType.fromCode(getString(PROXY_TYPE, null))
+    set(value) = putString(PROXY_TYPE, value.code)
+
+  var proxySocksHost: String by stringValue(PROXY_SOCKS_HOST, "localhost")
+  var proxySocksPort: String by stringValue(PROXY_SOCKS_PORT, "9050")
+
+  var passphraseLockTrigger: PassphraseLockTriggerPreference
+    get() {
+      val triggers = if (store.containsKey(PASSPHRASE_LOCK_TRIGGER)) {
+        getList(PASSPHRASE_LOCK_TRIGGER, StringStringSerializer).requireNoNulls().toSet()
+      } else {
+        context.resources.getStringArray(R.array.pref_passphrase_lock_trigger_default).toSet()
+      }
+      return PassphraseLockTriggerPreference(triggers)
+    }
+    set(value) = putList(PASSPHRASE_LOCK_TRIGGER, value.triggers.toList(), StringStringSerializer)
+
+  public override fun onFirstEverAppLaunch() = Unit
+
+  override val keysToIncludeInBackup: List<String>
+    get() = listOf(
+      LOG_ENABLED,
+      UPDATE_APK_ENABLED,
+      UPDATE_APK_INCLUDE_BETA,
+      BLOCK_UNKNOWN,
+      BACKUP_INTERVAL,
+      BACKUP_MAX_FILES,
+      PROXY_TYPE,
+      PROXY_SOCKS_HOST,
+      PROXY_SOCKS_PORT,
+      NETWORK_CONFIG_SEEN,
+      PASSPHRASE_LOCK_TIMEOUT,
+      PASSPHRASE_LOCK_TRIGGER,
+      RECEIPT_TIMING_OBFUSCATION,
+      STRIP_OUTBOUND_IMAGE_OS_IDENTIFIERS,
+      NOTIFY_CARELESS_WHISPER_PROBES,
+      SKIP_MUTED_GROUP_BACKGROUND_MEDIA,
+      DEVELOPER_OPTIONS_ENABLED,
+      OFFLINE_MAPS_ONLY,
+      OFFLINE_MAPS_NZ_READY,
+      OFFLINE_MAPS_AUCKLAND_READY,
+      OFFLINE_MAPS_NZ_BYTES,
+    )
+
+  /** Direct upgrades only. Legacy V1 backup records are converted individually by FullBackupImporter. */
+  private fun migrateLegacySharedPrefs() {
+    if (store.getBoolean(LEGACY_MIGRATION_COMPLETE, false)) {
+      return
+    }
+
+    val writer = store.beginWrite()
+
+    putLegacyBoolean(writer, LOG_ENABLED, true)
+    putLegacyBoolean(writer, UPDATE_APK_ENABLED, BuildConfig.MANAGE_COLLIE_UPDATES)
+    putLegacyBoolean(writer, UPDATE_APK_INCLUDE_BETA, false)
+    putLegacyBoolean(writer, BLOCK_UNKNOWN, false)
+    putLegacyBoolean(writer, NETWORK_CONFIG_SEEN, true)
+
+    putLegacyLong(writer, BACKUP_INTERVAL, TimeUnit.DAYS.toMillis(1))
+    putLegacyLong(writer, PASSPHRASE_LOCK_TIMEOUT, 0)
+    putLegacyInt(writer, BACKUP_MAX_FILES, 2)
+
+    putLegacyString(writer, PROXY_TYPE)
+    putLegacyString(writer, PROXY_SOCKS_HOST)
+    putLegacyString(writer, PROXY_SOCKS_PORT)
+
+    if (!store.containsKey(PASSPHRASE_LOCK_TRIGGER)) {
+      val triggers = LegacySharedPrefs.getStringSet(context, PASSPHRASE_LOCK_TRIGGER, null)
+      if (triggers != null) {
+        writer.putBlob(PASSPHRASE_LOCK_TRIGGER, SignalStoreList(contents = triggers.toList()).encode())
+      }
+    }
+
+    writer.putBoolean(LEGACY_MIGRATION_COMPLETE, true)
+    writer.commit()
+  }
+
+  private fun putLegacyBoolean(writer: KeyValueStore.Writer, key: String, defaultValue: Boolean) {
+    if (!store.containsKey(key) && LegacySharedPrefs.contains(context, key)) {
+      writer.putBoolean(key, LegacySharedPrefs.getBoolean(context, key, defaultValue))
+    }
+  }
+
+  private fun putLegacyInt(writer: KeyValueStore.Writer, key: String, defaultValue: Int) {
+    if (!store.containsKey(key) && LegacySharedPrefs.contains(context, key)) {
+      writer.putInteger(key, LegacySharedPrefs.getInteger(context, key, defaultValue))
+    }
+  }
+
+  private fun putLegacyLong(writer: KeyValueStore.Writer, key: String, defaultValue: Long) {
+    if (store.containsKey(key) || !LegacySharedPrefs.contains(context, key)) {
+      return
+    }
+
+    if (key == PASSPHRASE_LOCK_TIMEOUT) {
+      // Historical backups exposed this timeout as an integer although its runtime getter used a long.
+      val longValue = LegacySharedPrefs.getLong(context, key, Long.MIN_VALUE)
+      if (longValue != Long.MIN_VALUE) {
+        writer.putLong(key, longValue)
+      } else {
+        writer.putLong(key, LegacySharedPrefs.getInteger(context, key, defaultValue.toInt()).toLong())
+      }
+    } else {
+      writer.putLong(key, LegacySharedPrefs.getLong(context, key, defaultValue))
+    }
+  }
+
+  private fun putLegacyString(writer: KeyValueStore.Writer, key: String) {
+    if (!store.containsKey(key) && LegacySharedPrefs.contains(context, key)) {
+      writer.putString(key, LegacySharedPrefs.getStringOrNull(context, key))
+    }
+  }
+}

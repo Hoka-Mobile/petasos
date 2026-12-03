@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/journey_hud_root"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp"
+    android:background="@drawable/journey_hud_background"
+    android:elevation="10dp"
+    android:minWidth="220dp"
+    android:maxWidth="320dp">
+
+    <TextView
+        android:id="@+id/journey_hud_eta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceHeadlineMedium"
+        android:textColor="@android:color/white"
+        android:textStyle="bold"
+        android:textSize="28sp"
+        tools:text="12 min" />
+
+    <TextView
+        android:id="@+id/journey_hud_maneuver"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:maxLines="4"
+        tools:text="Turn right onto Queen St · 120 m" />
+
+</LinearLayout>

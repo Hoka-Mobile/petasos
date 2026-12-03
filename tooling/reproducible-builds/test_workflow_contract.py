@@ -1,0 +1,78 @@
+import json
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+
+WORKFLOWS = Path(__file__).parents[2] / ".github/workflows"
+STRICT_PREP = "COLLIE_REQUIRE_RELEASE_PREP"
+
+
+def read_workflow(filename):
+    # The GitHub-hosted ubuntu-24.04 image ships yq v4.
+    return json.loads(subprocess.check_output(
+        ["yq", "-o=json", ".", str(WORKFLOWS / filename)], text=True,
+    ))
+
+
+class WorkflowContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = read_workflow("build-release.yml")
+
+    def test_workflow_permissions_are_read_only(self):
+        self.assertEqual(self.workflow["permissions"]["contents"], "read")
+        for name, scope in [("workflow", self.workflow), *self.workflow["jobs"].items()]:
+            with self.subTest(scope=name):
+                permissions = scope.get("permissions", {})
+                if permissions != "read-all":
+                    self.assertIsInstance(permissions, dict)
+                    self.assertLessEqual(set(permissions.values()), {"read", "none"})
+
+    def test_only_direct_beta_dispatch_opts_into_strict_preparation(self):
+        build = self.workflow["jobs"]["build"]
+        environments = [scope.get("env", {}) for scope in (self.workflow, build, *build["steps"])]
+        expressions = [env[STRICT_PREP] for env in environments if STRICT_PREP in env]
+        self.assertTrue(expressions, f"Missing {STRICT_PREP} from the build")
+        gates = (
+            ("github.event_name", "'workflow_dispatch'"),
+            ("github.repository", "'0cwa/petasos-android'"),
+            ("github.ref", "'refs/heads/main'"),
+            ("inputs.edition", "'beta'"),
+            ("inputs.ref", "github.sha"),
+            # A reusable workflow can inherit workflow_dispatch from its caller.
+            ("github.workflow_ref", "job.workflow_ref"),
+        )
+        for expression in expressions:
+            with self.subTest(expression=expression):
+                match = re.fullmatch(r"\s*\$\{\{\s*(.*?)\s*&&\s*'1'\s*\|\|\s*'0'\s*\}\}\s*",
+                                     expression, re.DOTALL)
+                self.assertIsNotNone(match, "Expected a strict-preparation gate returning '1' or '0'")
+                comparisons = [re.split(r"\s*==\s*", term.strip(), maxsplit=1) for term in match[1].split("&&")]
+                # Check the conjunction as unordered equalities so formatting and
+                # predicate order can change without weakening the gate.
+                self.assertCountEqual([frozenset(pair) for pair in comparisons],
+                                      [frozenset(pair) for pair in gates])
+
+    def test_reusable_release_build_defaults_to_stable(self):
+        self.assertEqual(self.workflow["on"]["workflow_call"]["inputs"]["edition"]["default"], "stable")
+
+    def test_production_builds_use_the_same_recipe_with_full_history(self):
+        pr_workflow = read_workflow("pr.yml")
+        for job, output in [(pr_workflow["jobs"]["production-build"], "production-build"),
+                            (self.workflow["jobs"]["build"], "out")]:
+            with self.subTest(output=output):
+                steps = job["steps"]
+                checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+                self.assertEqual(checkout["with"]["fetch-depth"], 0)
+                command = f'tooling/reproducible-builds/build-release.sh "$RUNNER_TEMP/{output}"'
+                self.assertTrue(any(command in step.get("run", "").splitlines() for step in steps))
+
+        promotion = read_workflow("promote.yml")["jobs"]["build"]
+        self.assertEqual(promotion["uses"], "./.github/workflows/build-release.yml")
+        self.assertEqual(promotion["with"]["ref"], "${{ needs.check.outputs.source_commit }}")
+
+
+if __name__ == "__main__":
+    unittest.main()

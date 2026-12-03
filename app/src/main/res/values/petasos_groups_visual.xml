@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="GroupsVisualBrowse__groups">Groups</string>
+    <string name="GroupsVisualBrowse__direct">DMs</string>
+    <string name="GroupsVisualBrowse__all">All</string>
+    <string name="GroupsVisualBrowse__empty_groups">No group chats yet</string>
+    <string name="GroupsVisualBrowse__empty_direct">No direct messages yet</string>
+    <string name="GroupsVisualBrowse__no_unread_groups">No unread groups</string>
+    <string name="GroupsVisualBrowse__no_unread_direct">No unread direct messages</string>
+    <string name="GroupsVisualBrowse__filtered_by_unread">Filtered by unread</string>
+    <string name="GroupsVisualBrowse__clear_filter">Clear filter</string>
+    <string name="GroupsVisualBrowse__attention">Needs your attention</string>
+    <string name="GroupsVisualBrowse__mentioned_you">Mentioned you</string>
+    <string name="GroupsVisualBrowse__replied_to_you">Replied to you</string>
+    <string name="GroupsVisualBrowse__unread_count">%1$d</string>
+    <string name="GroupsVisualBrowse__pull_for_unread">Pull for unread only</string>
+    <string name="GroupsVisualBrowse__release_for_unread">Release for unread only</string>
+    <string name="GroupsVisualBrowse__pull_to_show_all">Pull to show all chats</string>
+    <string name="GroupsVisualBrowse__release_to_show_all">Release to clear unread filter</string>
+    <string name="GroupsVisualBrowse__muted">Muted</string>
+    <string name="GroupsVisualBrowse__mentioned">Mentioned you</string>
+</resources>

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: ✨ Feature Request
+    url: https://github.com/Hoka-Mobile/petasos/issues/new
+    about: Ask for a feature in this repository.
+  - name: 📚 Translation Feedback
+    url: https://hosted.weblate.org/projects/molly-instant-messenger/
+    about: Share feedback on translations with Molly. Petasos adopts Molly's changes.

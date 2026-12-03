@@ -1,0 +1,7 @@
+{
+  "id": "im.petasos.app",
+  "url": "https://github.com/0cwa/petasos-android",
+  "author": "0cwa",
+  "name": "Petasos",
+  "additionalSettings": "{\"includePrereleases\":false,\"apkFilterRegEx\":\"^petasos\\\\.apk$\"}"
+}

@@ -1,0 +1,1023 @@
+/*
+ * Copyright 2026 Petasos contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.groupsvisual
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import android.view.View
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.signal.core.models.recipients.RecipientId
+import org.signal.glide.compose.GlideImage
+import org.signal.glide.compose.GlideImageScaleType
+import org.signal.glide.decryptableuri.DecryptableUri
+import org.thoughtcrime.securesms.MainNavigator
+import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.avatar.AvatarImage
+import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
+import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
+import org.thoughtcrime.securesms.conversationlist.ChatFolderAdapter
+import org.thoughtcrime.securesms.util.DateUtils
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import java.util.Locale
+
+/** Upper bound for a decoded cover tile; Glide never decodes the original DecryptableUri size. */
+private val MAX_COVER_TILE: Dp = 240.dp
+
+/** Muted DMs are dimmed rather than hidden. Groups use a mute icon instead. */
+private const val MUTED_ALPHA = 0.6f
+
+/** Read group cards sit back so unread and @-attention cards read first. */
+private const val READ_ALPHA = 0.58f
+
+/** Start the next page when this close to the end of what is loaded. */
+private const val LOAD_MORE_THRESHOLD = 12
+
+object GroupsVisualBrowseTestTags {
+  const val TAB_GROUPS = "inbox-tab-groups"
+  const val TAB_DIRECT = "inbox-tab-direct"
+  const val GRID = "groups-visual-grid"
+  const val DIRECT_LIST = "direct-messages-list"
+  const val UNREAD_BANNER = "inbox-unread-banner"
+  const val CLEAR_UNREAD = "inbox-clear-unread"
+
+  fun tabFolder(id: Long) = "inbox-tab-folder-$id"
+}
+
+@Composable
+fun GroupsVisualBrowseChrome(
+  viewModel: GroupsVisualBrowseViewModel,
+  onFolderClick: (Long) -> Unit,
+  folderCallbacks: ChatFolderAdapter.Callbacks?,
+  modifier: Modifier = Modifier
+) {
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val folderMeta by viewModel.folderChipMeta.collectAsStateWithLifecycle()
+  val chips = InboxChrome.chips(state.style, state.folders)
+  val latestState = rememberUpdatedState(state)
+  val latestMeta = rememberUpdatedState(folderMeta)
+  val latestCallbacks = rememberUpdatedState(folderCallbacks)
+  val anchor = LocalView.current
+
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .horizontalScroll(rememberScrollState())
+      .padding(horizontal = 16.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    chips.forEach { chip ->
+      val selected = InboxChrome.isChipSelected(
+        chip,
+        state.style,
+        state.tab,
+        state.selectedFolderId,
+        state.folders
+      )
+      when (chip) {
+        InboxChromeChip.Direct -> FilterChip(
+          selected = selected,
+          onClick = { viewModel.setTab(InboxBrowseTab.DIRECT) },
+          label = { Text(stringResource(R.string.GroupsVisualBrowse__direct)) },
+          modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_DIRECT)
+        )
+        InboxChromeChip.Groups -> FilterChip(
+          selected = selected,
+          onClick = { viewModel.setTab(InboxBrowseTab.GROUPS) },
+          label = { Text(stringResource(R.string.GroupsVisualBrowse__groups)) },
+          modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_GROUPS)
+        )
+        is InboxChromeChip.Folder -> FilterChip(
+          selected = selected,
+          onClick = { onFolderClick(chip.id) },
+          label = { FolderChipLabel(chip, latestMeta.value[chip.id]?.unreadCount ?: chip.unreadCount) },
+          modifier = Modifier
+            .testTag(GroupsVisualBrowseTestTags.tabFolder(chip.id))
+            .pointerInput(chip.id) {
+              detectTapGestures(
+                onLongPress = {
+                  val callbacks = latestCallbacks.value
+                  val folder = latestState.value.folders.find { it.id == chip.id }
+                  if (callbacks != null && folder != null) {
+                    val meta = latestMeta.value[chip.id]
+                    ChatFolderContextMenu.show(
+                      context = anchor.context,
+                      anchorView = anchor,
+                      folderType = chip.type,
+                      unreadCount = meta?.unreadCount ?: chip.unreadCount,
+                      isEmpty = meta?.isEmpty ?: false,
+                      isMuted = meta?.isMuted ?: false,
+                      onEdit = { callbacks.onEdit(folder) },
+                      onMuteAll = { callbacks.onMuteAll(folder) },
+                      onUnmuteAll = { callbacks.onUnmuteAll(folder) },
+                      onReadAll = { callbacks.onReadAll(folder) },
+                      onFolderSettings = { callbacks.onFolderSettings() }
+                    )
+                  }
+                }
+              )
+            }
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun FolderChipLabel(chip: InboxChromeChip.Folder, unreadCount: Int) {
+  val name = if (chip.type == ChatFolderRecord.FolderType.ALL) {
+    stringResource(R.string.ChatFoldersFragment__all_chats)
+  } else {
+    chip.name
+  }
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (unreadCount > 0) {
+      Spacer(modifier = Modifier.width(6.dp))
+      Text(
+        text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+        style = MaterialTheme.typography.labelSmall
+      )
+    }
+  }
+}
+
+@Composable
+fun InboxUnreadFilterBanner(
+  onClear: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(horizontal = 16.dp, vertical = 4.dp)
+      .testTag(GroupsVisualBrowseTestTags.UNREAD_BANNER),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween
+  ) {
+    Text(
+      text = stringResource(R.string.GroupsVisualBrowse__filtered_by_unread),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    TextButton(
+      onClick = onClear,
+      modifier = Modifier.testTag(GroupsVisualBrowseTestTags.CLEAR_UNREAD)
+    ) {
+      Text(stringResource(R.string.GroupsVisualBrowse__clear_filter))
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GroupsVisualBrowseGrid(
+  state: GroupsVisualBrowseState,
+  enrichment: Map<Long, CardEnrichment>,
+  onVisibleCards: (List<VisibleCard>) -> Unit,
+  onLoadMore: () -> Unit,
+  onOpenGroup: (GroupBrowseCard) -> Unit,
+  onThreadLongPress: (Long, View) -> Unit,
+  onPullUnread: () -> Unit,
+  onClearUnread: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  var refreshing by remember { mutableStateOf(false) }
+  val pullState = rememberPullToRefreshState()
+  val gridState = rememberLazyGridState()
+  val cards = rememberUpdatedState(state.groupCards)
+  val endReached = rememberUpdatedState(state.groupsEndReached)
+  val haptics = LocalHapticFeedback.current
+
+  // Enrich only what is laid out on screen (visibleItemsInfo excludes prefetched items); re-requests when a
+  // visible card's date or attention changes, and lets the ViewModel cancel tiles that scrolled off.
+  // Leaving the grid (tab switch) cancels any in-flight enrichment.
+  DisposableEffect(Unit) {
+    onDispose { onVisibleCards(emptyList()) }
+  }
+
+  LaunchedEffect(gridState) {
+    snapshotFlow {
+      val byId = cards.value.associateBy { it.threadId }
+      gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+        (info.key as? Long)?.let { byId[it] }?.let { VisibleCard(it.threadId, it.enrichKey) }
+      }
+    }
+      .distinctUntilChanged()
+      .collect { onVisibleCards(it) }
+  }
+
+  LaunchedEffect(gridState) {
+    snapshotFlow {
+      val info = gridState.layoutInfo
+      val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+      !endReached.value && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+    }
+      .distinctUntilChanged()
+      .filter { it }
+      .collect { onLoadMore() }
+  }
+
+  val pullFeedback = rememberPullFeedback(
+    pullState = pullState,
+    unreadOnly = state.unreadOnly,
+    haptics = haptics
+  )
+
+  LaunchedEffect(refreshing) {
+    if (refreshing) {
+      if (state.unreadOnly) {
+        onClearUnread()
+      } else {
+        onPullUnread()
+      }
+      refreshing = false
+    }
+  }
+
+  PullToRefreshBox(
+    isRefreshing = refreshing,
+    onRefresh = { refreshing = true },
+    state = pullState,
+    modifier = modifier.fillMaxSize()
+  ) {
+    val emptyModifier = Modifier
+      .fillMaxSize()
+      .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+
+    if (state.groupCards.isEmpty() && !state.loading) {
+      Box(modifier = emptyModifier) {
+        InboxPullAffordance(
+          unreadOnly = state.unreadOnly,
+          pullFeedback = pullFeedback,
+          modifier = Modifier.align(Alignment.TopCenter)
+        )
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+          item {
+            Box(
+              modifier = Modifier
+                .fillParentMaxWidth()
+                .height(420.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              Text(
+                text = stringResource(
+                  if (state.unreadOnly) {
+                    R.string.GroupsVisualBrowse__no_unread_groups
+                  } else {
+                    R.string.GroupsVisualBrowse__empty_groups
+                  }
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+          }
+        }
+      }
+      return@PullToRefreshBox
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+      InboxPullAffordance(
+        unreadOnly = state.unreadOnly,
+        pullFeedback = pullFeedback,
+        modifier = Modifier.align(Alignment.TopCenter)
+      )
+
+      LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+          .fillMaxSize()
+          .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+          .testTag(GroupsVisualBrowseTestTags.GRID)
+      ) {
+        items(
+          items = state.groupCards,
+          key = { it.threadId },
+          contentType = { if (it.attention != GroupAttentionKind.NONE) "attention" else "cover" }
+        ) { card ->
+          GroupCoverCard(
+            card = card,
+            enrichment = enrichment[card.threadId],
+            onClick = { onOpenGroup(card) },
+            onLongClick = { onThreadLongPress(card.threadId, it) },
+            modifier = Modifier.animateItem()
+          )
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun DirectMessagesList(
+  state: GroupsVisualBrowseState,
+  onLoadMore: () -> Unit,
+  onOpen: (DirectBrowseItem) -> Unit,
+  onThreadLongPress: (Long, View) -> Unit,
+  onPullUnread: () -> Unit,
+  onClearUnread: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  var refreshing by remember { mutableStateOf(false) }
+  val pullState = rememberPullToRefreshState()
+  val listState = rememberLazyListState()
+  val endReached = rememberUpdatedState(state.directEndReached)
+  val context = LocalContext.current
+  val haptics = LocalHapticFeedback.current
+
+  LaunchedEffect(listState) {
+    snapshotFlow {
+      val info = listState.layoutInfo
+      val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+      !endReached.value && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+    }
+      .distinctUntilChanged()
+      .filter { it }
+      .collect { onLoadMore() }
+  }
+  val pullFeedback = rememberPullFeedback(
+    pullState = pullState,
+    unreadOnly = state.unreadOnly,
+    haptics = haptics
+  )
+
+  LaunchedEffect(refreshing) {
+    if (refreshing) {
+      if (state.unreadOnly) {
+        onClearUnread()
+      } else {
+        onPullUnread()
+      }
+      refreshing = false
+    }
+  }
+
+  PullToRefreshBox(
+    isRefreshing = refreshing,
+    onRefresh = { refreshing = true },
+    state = pullState,
+    modifier = modifier.fillMaxSize()
+  ) {
+    val emptyModifier = Modifier
+      .fillMaxSize()
+      .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+
+    if (state.directItems.isEmpty() && !state.loading) {
+      Box(modifier = emptyModifier) {
+        InboxPullAffordance(
+          unreadOnly = state.unreadOnly,
+          pullFeedback = pullFeedback,
+          modifier = Modifier.align(Alignment.TopCenter)
+        )
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+          item {
+            Box(
+              modifier = Modifier
+                .fillParentMaxWidth()
+                .height(420.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              Text(
+                text = stringResource(
+                  if (state.unreadOnly) {
+                    R.string.GroupsVisualBrowse__no_unread_direct
+                  } else {
+                    R.string.GroupsVisualBrowse__empty_direct
+                  }
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+          }
+        }
+      }
+      return@PullToRefreshBox
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+      InboxPullAffordance(
+        unreadOnly = state.unreadOnly,
+        pullFeedback = pullFeedback,
+        modifier = Modifier.align(Alignment.TopCenter)
+      )
+
+      LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(vertical = 8.dp),
+        modifier = Modifier
+          .fillMaxSize()
+          .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+          .testTag(GroupsVisualBrowseTestTags.DIRECT_LIST)
+      ) {
+        items(state.directItems, key = { it.threadId }) { item ->
+          DirectMessageRow(
+            item = item,
+            relativeTime = remember(item.date) {
+              DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), item.date).first
+            },
+            onClick = { onOpen(item) },
+            onLongClick = { onThreadLongPress(item.threadId, it) },
+            modifier = Modifier.animateItem()
+          )
+        }
+      }
+    }
+  }
+}
+
+private data class InboxPullFeedback(
+  val visibleFraction: Float,
+  val armed: Boolean,
+  val contentOffsetPx: Float
+)
+
+@Composable
+private fun rememberPullFeedback(
+  pullState: PullToRefreshState,
+  unreadOnly: Boolean,
+  haptics: androidx.compose.ui.hapticfeedback.HapticFeedback
+): InboxPullFeedback {
+  val distance = pullState.distanceFraction.coerceAtLeast(0f)
+  val visibleFraction = distance.coerceIn(0f, 1.15f)
+  val armed = distance >= 1f
+  var hapticArmed by remember(unreadOnly) { mutableStateOf(false) }
+
+  LaunchedEffect(armed, unreadOnly) {
+    if (armed && !hapticArmed) {
+      hapticArmed = true
+      haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    } else if (!armed && distance < 0.6f) {
+      hapticArmed = false
+    }
+  }
+
+  val contentOffsetPx by animateFloatAsState(
+    targetValue = (visibleFraction.coerceAtMost(1.05f) * 62f),
+    animationSpec = spring(
+      dampingRatio = Spring.DampingRatioMediumBouncy,
+      stiffness = Spring.StiffnessLow
+    ),
+    label = "inbox-pull-content-offset"
+  )
+
+  return InboxPullFeedback(
+    visibleFraction = visibleFraction,
+    armed = armed,
+    contentOffsetPx = contentOffsetPx
+  )
+}
+
+@Composable
+private fun InboxPullAffordance(
+  unreadOnly: Boolean,
+  pullFeedback: InboxPullFeedback,
+  modifier: Modifier = Modifier
+) {
+  val pillScale by animateFloatAsState(
+    targetValue = 0.88f + (pullFeedback.visibleFraction.coerceAtMost(1f) * 0.12f),
+    animationSpec = spring(
+      dampingRatio = Spring.DampingRatioMediumBouncy,
+      stiffness = Spring.StiffnessMediumLow
+    ),
+    label = "inbox-pull-pill-scale"
+  )
+
+  val alpha = (pullFeedback.visibleFraction * 1.15f).coerceIn(0f, 1f)
+  val label = when {
+    unreadOnly && pullFeedback.armed -> stringResource(R.string.GroupsVisualBrowse__release_to_show_all)
+    unreadOnly -> stringResource(R.string.GroupsVisualBrowse__pull_to_show_all)
+    pullFeedback.armed -> stringResource(R.string.GroupsVisualBrowse__release_for_unread)
+    else -> stringResource(R.string.GroupsVisualBrowse__pull_for_unread)
+  }
+
+  Surface(
+    shape = RoundedCornerShape(999.dp),
+    tonalElevation = if (pullFeedback.armed) 4.dp else 1.dp,
+    shadowElevation = if (pullFeedback.armed) 6.dp else 0.dp,
+    color = if (pullFeedback.armed) {
+      MaterialTheme.colorScheme.primaryContainer
+    } else {
+      MaterialTheme.colorScheme.surfaceContainerHigh
+    },
+    modifier = modifier
+      .offset(y = 10.dp)
+      .graphicsLayer {
+        this.alpha = alpha
+        translationY = pullFeedback.contentOffsetPx * 0.3f
+      }
+      .scale(pillScale)
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelLarge,
+      color = if (pullFeedback.armed) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+      } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+      },
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+    )
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DirectMessageRow(
+  item: DirectBrowseItem,
+  relativeTime: String,
+  onClick: () -> Unit,
+  onLongClick: (View) -> Unit,
+  modifier: Modifier = Modifier
+) {
+  val anchor = LocalView.current
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .combinedClickable(
+        onClick = onClick,
+        onLongClick = { onLongClick(anchor) }
+      )
+      .padding(horizontal = 16.dp, vertical = 10.dp)
+      .alpha(if (item.muted) MUTED_ALPHA else 1f),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Box {
+      AvatarImage(
+        recipientId = item.recipientId,
+        modifier = Modifier
+          .size(56.dp)
+          .clip(CircleShape)
+      )
+      if (item.isUnread) {
+        UnreadBadge(
+          count = item.unreadCount.coerceAtLeast(1),
+          muted = item.muted,
+          modifier = Modifier.align(Alignment.TopEnd)
+        )
+      }
+    }
+
+    Spacer(modifier = Modifier.width(16.dp))
+
+    Column(modifier = Modifier.weight(1f)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        if (item.pinRank != null) {
+          PinMark()
+          Spacer(modifier = Modifier.width(4.dp))
+        }
+        Text(
+          text = item.title,
+          style = MaterialTheme.typography.titleMedium.copy(
+            fontWeight = if (item.isUnread) FontWeight.SemiBold else FontWeight.Medium
+          ),
+          // PETASOS: explicit colour. This list sits in MainActivity's transparent Scaffold, so the
+          // inherited LocalContentColor is Compose's default black, invisible on the dark surface.
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          text = relativeTime,
+          style = MaterialTheme.typography.labelMedium,
+          color = if (item.isUnread) {
+            MaterialTheme.colorScheme.onSurface
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          }
+        )
+      }
+      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = item.snippet.ifBlank { " " },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GroupCoverCard(
+  card: GroupBrowseCard,
+  enrichment: CardEnrichment?,
+  onClick: () -> Unit,
+  onLongClick: (View) -> Unit = {},
+  modifier: Modifier = Modifier
+) {
+  val anchor = LocalView.current
+  val attention = GroupCoverLayout.showsAttentionMarks(card.attention)
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = if (attention) {
+      BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+      null
+    },
+    modifier = modifier
+      .fillMaxWidth()
+      .aspectRatio(0.85f)
+      .alpha(if (card.isUnread) 1f else READ_ALPHA)
+      .combinedClickable(
+        onClick = onClick,
+        onLongClick = { onLongClick(anchor) }
+      )
+  ) {
+    Column {
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f)
+          .padding(8.dp)
+      ) {
+        LatestMessageBubble(
+          snippet = card.snippet,
+          senderId = card.snippetSenderId,
+          modifier = Modifier.align(Alignment.CenterStart)
+        )
+        if (attention) {
+          MentionMark(modifier = Modifier.align(Alignment.TopStart))
+        }
+        if (card.muted) {
+          MuteMark(modifier = Modifier.align(Alignment.TopEnd))
+        }
+      }
+
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(2f)
+          .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+      ) {
+        val wash = card.chatColorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.primaryContainer
+        when (val bottom = GroupCoverLayout.bottom(enrichment?.coverMedia.orEmpty(), enrichment?.extraSnippets.orEmpty())) {
+          is GroupCoverBottom.Images -> MediaCollage(media = bottom.media)
+          is GroupCoverBottom.Messages -> ExtraMessageStack(texts = bottom.texts, wash = wash)
+        }
+      }
+
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        if (card.pinRank != null) {
+          PinMark()
+          Spacer(modifier = Modifier.width(4.dp))
+        }
+        Text(
+          text = card.title,
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        if (card.unreadCount > 0) {
+          UnreadBadge(count = card.unreadCount, muted = card.muted)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LatestMessageBubble(
+  snippet: String,
+  senderId: RecipientId?,
+  modifier: Modifier = Modifier
+) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
+    if (senderId != null) {
+      AvatarImage(
+        recipientId = senderId,
+        modifier = Modifier
+          .size(28.dp)
+          .clip(CircleShape)
+      )
+    }
+    Surface(
+      shape = RoundedCornerShape(12.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerHighest,
+      modifier = Modifier.weight(1f, fill = false)
+    ) {
+      Text(
+        text = snippet.ifBlank { " " },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun ExtraMessageStack(texts: List<String>, wash: Color) {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(wash)
+      .padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp)
+  ) {
+    if (texts.isEmpty()) {
+      Box(modifier = Modifier.fillMaxSize())
+    } else {
+      texts.forEach { text ->
+        Surface(
+          shape = RoundedCornerShape(10.dp),
+          color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MediaCollage(media: List<CoverMedia>) {
+  when {
+    media.isEmpty() -> Box(modifier = Modifier.fillMaxSize())
+    media.size == 1 -> DecryptableMedia(media = media[0], modifier = Modifier.fillMaxSize())
+    else -> Row(modifier = Modifier.fillMaxSize()) {
+      DecryptableMedia(media = media[0], modifier = Modifier.weight(1f).fillMaxSize())
+      DecryptableMedia(media = media[1], modifier = Modifier.weight(1f).fillMaxSize())
+    }
+  }
+}
+
+@Composable
+private fun MuteMark(modifier: Modifier = Modifier) {
+  Icon(
+    painter = painterResource(R.drawable.symbol_bell_slash_compact_16),
+    contentDescription = stringResource(R.string.GroupsVisualBrowse__muted),
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier.size(18.dp)
+  )
+}
+
+@Composable
+private fun MentionMark(modifier: Modifier = Modifier) {
+  Icon(
+    painter = painterResource(R.drawable.ic_at_20),
+    contentDescription = stringResource(R.string.GroupsVisualBrowse__mentioned),
+    tint = MaterialTheme.colorScheme.primary,
+    modifier = modifier.size(18.dp)
+  )
+}
+
+@Composable
+private fun PinMark(modifier: Modifier = Modifier) {
+  Icon(
+    painter = painterResource(R.drawable.symbol_pin_24),
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier.size(14.dp)
+  )
+}
+
+@Composable
+private fun UnreadBadge(count: Int, muted: Boolean, modifier: Modifier = Modifier) {
+  // Muted chats get a neutral badge so they do not compete with chats that want attention.
+  val container = if (muted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary
+  val content = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = modifier
+      .background(container, CircleShape)
+      .padding(horizontal = 6.dp, vertical = 2.dp)
+  ) {
+    Text(
+      text = if (count > 99) "99+" else count.toString(),
+      style = MaterialTheme.typography.labelSmall,
+      color = content
+    )
+  }
+}
+
+@Composable
+private fun DecryptableMedia(media: CoverMedia, modifier: Modifier = Modifier) {
+  // Bounded decode: Glide gets an explicit override from the tile's constraints (capped), never the
+  // CustomTarget SIZE_ORIGINAL fallback that decoded the full DecryptableUri.
+  BoxWithConstraints(modifier = modifier) {
+    val size = DpSize(
+      width = maxWidth.coerceIn(1.dp, MAX_COVER_TILE),
+      height = maxHeight.coerceIn(1.dp, MAX_COVER_TILE)
+    )
+    GlideImage(
+      model = DecryptableUri(media.uri, contentType = media.contentType),
+      imageSize = size,
+      scaleType = GlideImageScaleType.CENTER_CROP,
+      modifier = Modifier.fillMaxSize()
+    )
+  }
+}
+
+@Composable
+fun ChatsListWithGroupsMode(
+  viewModel: GroupsVisualBrowseViewModel,
+  onOpenGroup: (GroupBrowseCard) -> Unit,
+  onOpenDirect: (DirectBrowseItem) -> Unit,
+  onThreadLongPress: (Long, View) -> Unit,
+  onFolderClick: (Long) -> Unit,
+  folderCallbacks: ChatFolderAdapter.Callbacks?,
+  modifier: Modifier = Modifier,
+  listContent: @Composable () -> Unit
+) {
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val enrichment by viewModel.enrichment.collectAsStateWithLifecycle()
+  val navigatorProvider = LocalActivity.current as? MainNavigator.NavigatorProvider
+  val overlay = InboxChrome.showsBrowseOverlay(state.style, state.tab)
+
+  // Started in both styles so returning from Settings re-reads inbox style. The conversation
+  // observer itself is attached only while the visual overlay is showing.
+  LifecycleStartEffect(viewModel) {
+    viewModel.onVisible()
+    onStopOrDispose { viewModel.onHidden() }
+  }
+
+  // MainActivity holds the first draw until onFirstRender(). The stock list signals that when
+  // it is visible; Groups/DMs cover it, so release the hold while the overlay is up.
+  LaunchedEffect(overlay, navigatorProvider) {
+    if (overlay) {
+      navigatorProvider?.onFirstRender()
+    }
+  }
+
+  // One background for all three tabs: the theme surface, which is what the stock list paints
+  // (?attr/colorSurface) under All, so Groups / Direct / All read as one surface (dynamic colour included).
+  // PETASOS: give every uncoloured Text/Icon in Groups / Direct the surface's content colour (the
+  // host Scaffold is transparent, so nothing else provides one).
+  CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+  Column(
+    modifier = modifier
+      .fillMaxSize()
+      .background(MaterialTheme.colorScheme.surface)
+  ) {
+    GroupsVisualBrowseChrome(
+      viewModel = viewModel,
+      onFolderClick = onFolderClick,
+      folderCallbacks = folderCallbacks
+    )
+
+    if (overlay && state.unreadOnly) {
+      InboxUnreadFilterBanner(onClear = { viewModel.clearUnreadFilter() })
+    }
+
+    Box(modifier = Modifier.weight(1f)) {
+      // Keep ConversationListFragment composed on Groups/DMs so long-press can show the Molly menu.
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .graphicsLayer { alpha = if (overlay) 0f else 1f }
+      ) {
+        listContent()
+      }
+
+      if (overlay) {
+        AnimatedContent(
+          targetState = state.tab,
+          transitionSpec = { fadeIn() togetherWith fadeOut() },
+          label = "inbox-tab-crossfade",
+          modifier = Modifier.fillMaxSize()
+        ) { tab ->
+          when (tab) {
+            InboxBrowseTab.GROUPS -> GroupsVisualBrowseGrid(
+              state = state,
+              enrichment = enrichment,
+              onVisibleCards = viewModel::onVisibleCards,
+              onLoadMore = viewModel::loadMore,
+              onOpenGroup = onOpenGroup,
+              onThreadLongPress = onThreadLongPress,
+              onPullUnread = { viewModel.setUnreadOnly(true) },
+              onClearUnread = { viewModel.clearUnreadFilter() }
+            )
+            InboxBrowseTab.DIRECT -> DirectMessagesList(
+              state = state,
+              onLoadMore = viewModel::loadMore,
+              onOpen = onOpenDirect,
+              onThreadLongPress = onThreadLongPress,
+              onPullUnread = { viewModel.setUnreadOnly(true) },
+              onClearUnread = { viewModel.clearUnreadFilter() }
+            )
+            InboxBrowseTab.ALL -> Box(modifier = Modifier.fillMaxSize())
+          }
+        }
+      }
+    }
+  }
+  }
+}

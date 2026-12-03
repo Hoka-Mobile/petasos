@@ -1,0 +1,228 @@
+/*
+ * Copyright 2026 Petasos contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+package org.thoughtcrime.securesms.groupsvisual
+
+import android.net.Uri
+import org.signal.core.models.recipients.RecipientId
+import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
+
+/** Top-level inbox browse tabs (single row). */
+enum class InboxBrowseTab {
+  GROUPS,
+  DIRECT,
+  ALL;
+
+  /** The thread set this tab browses, or null for the stock All list. */
+  val kind: InboxKind?
+    get() = when (this) {
+      GROUPS -> InboxKind.GROUPS
+      DIRECT -> InboxKind.DIRECT
+      ALL -> null
+    }
+
+  /**
+   * ConversationListFragment stays composed on every tab so Groups/DMs long-press
+   * can reuse the Molly chat options menu.
+   */
+  val keepsConversationListAttached: Boolean
+    get() = true
+
+  /** Groups and DMs draw over the hidden All list; All uses the list itself. */
+  val showsBrowseOverlay: Boolean
+    get() = this != ALL
+}
+
+/** Which thread set a [GroupsVisualThreadSource] call is about. */
+enum class InboxKind {
+  GROUPS,
+  DIRECT
+}
+
+enum class GroupAttentionKind {
+  NONE,
+  MENTION,
+  REPLY_TO_YOU
+}
+
+/**
+ * Cheap thread row: thread + recipient columns only. No media lookups and no per-thread message scans,
+ * so the observer path can re-read loaded rows without touching covers.
+ */
+data class InboxThreadRow(
+  val threadId: Long,
+  val recipientId: RecipientId,
+  val title: String,
+  val snippet: String,
+  val snippetSenderId: RecipientId? = null,
+  val unreadCount: Int,
+  val unreadMentions: Int,
+  val forcedUnread: Boolean,
+  val date: Long,
+  val distributionType: Int,
+  /** Position in pin order (0 = first pin), or null when the thread is not pinned. */
+  val pinRank: Int?,
+  val muted: Boolean,
+  val chatColorArgb: Int? = null
+)
+
+/** One row of the batched attention query. */
+data class AttentionHit(
+  val threadId: Long,
+  val unreadMentions: Int,
+  val hasUnreadReplyToSelf: Boolean
+) {
+  val kind: GroupAttentionKind
+    get() = GroupsVisualBrowseSort.attentionKind(unreadMentions, hasUnreadReplyToSelf)
+}
+
+/**
+ * Lightweight card model for the Groups cover-card grid. Media enrichment lives separately in
+ * [CardEnrichment] so a cover arriving does not rewrite the card list.
+ */
+data class GroupBrowseCard(
+  val threadId: Long,
+  val recipientId: RecipientId,
+  val title: String,
+  val snippet: String = "",
+  val snippetSenderId: RecipientId? = null,
+  val unreadCount: Int,
+  val forcedUnread: Boolean = false,
+  val date: Long,
+  val distributionType: Int,
+  val attention: GroupAttentionKind,
+  val pinRank: Int? = null,
+  val muted: Boolean = false,
+  val chatColorArgb: Int? = null
+) {
+  val isUnread: Boolean
+    get() = GroupCoverLayout.isUnread(unreadCount, forcedUnread)
+
+  val enrichKey: EnrichKey
+    get() = EnrichKey(date, attention)
+}
+
+/** A media item to draw on a card; [contentType] lets Glide pick a video frame decoder. */
+data class CoverMedia(
+  val uri: Uri,
+  val contentType: String?
+)
+
+/** Covers / posters / attention preview for one card. An empty value means "looked, nothing found". */
+data class CardEnrichment(
+  val coverMedia: List<CoverMedia> = emptyList(),
+  val extraSnippets: List<String> = emptyList(),
+  val recentPosterIds: List<RecipientId> = emptyList(),
+  val attentionPreview: CoverMedia? = null,
+  val attentionPreviewText: String? = null
+)
+
+/** Enrichment is refetched only when the card's last-message date or attention kind changes. */
+data class EnrichKey(
+  val date: Long,
+  val attention: GroupAttentionKind
+)
+
+/** What the grid reports as on screen right now. */
+data class VisibleCard(
+  val threadId: Long,
+  val key: EnrichKey
+)
+
+/**
+ * 1:1 row for the Direct Messages tab (avatar + preview).
+ */
+data class DirectBrowseItem(
+  val threadId: Long,
+  val recipientId: RecipientId,
+  val title: String,
+  val snippet: String,
+  val unreadCount: Int,
+  val date: Long,
+  val distributionType: Int,
+  val forcedUnread: Boolean = false,
+  val pinRank: Int? = null,
+  val muted: Boolean = false
+) {
+  val isUnread: Boolean
+    get() = unreadCount > 0 || forcedUnread
+}
+
+data class GroupsVisualBrowseState(
+  val tab: InboxBrowseTab = InboxBrowseTab.DIRECT,
+  val style: InboxStyle = InboxStyle.VISUAL,
+  val folders: List<ChatFolderRecord> = emptyList(),
+  val selectedFolderId: Long? = null,
+  val unreadOnly: Boolean = false,
+  val groupCards: List<GroupBrowseCard> = emptyList(),
+  val directItems: List<DirectBrowseItem> = emptyList(),
+  val loading: Boolean = false,
+  val groupsEndReached: Boolean = false,
+  val directEndReached: Boolean = false
+)
+
+/**
+ * Pure ordering: attention groups first (newest first), then pinned in pin order, then everything else
+ * newest first. DMs have no attention section: pinned in pin order, then newest first.
+ */
+object GroupsVisualBrowseSort {
+
+  private const val SECTION_ATTENTION = 0
+  private const val SECTION_PINNED = 1
+  private const val SECTION_REST = 2
+
+  fun sort(cards: List<GroupBrowseCard>): List<GroupBrowseCard> {
+    return cards.sortedWith(
+      compareBy<GroupBrowseCard> { section(it.attention, it.pinRank) }
+        .thenBy { if (section(it.attention, it.pinRank) == SECTION_PINNED) it.pinRank!! else 0 }
+        .thenByDescending { it.date }
+    )
+  }
+
+  fun sortDirect(items: List<DirectBrowseItem>): List<DirectBrowseItem> {
+    return items.sortedWith(
+      compareBy<DirectBrowseItem> { if (it.pinRank != null) SECTION_PINNED else SECTION_REST }
+        .thenBy { it.pinRank ?: 0 }
+        .thenByDescending { it.date }
+    )
+  }
+
+  fun sortRows(rows: List<InboxThreadRow>, attention: Map<Long, GroupAttentionKind>): List<InboxThreadRow> {
+    return rows.sortedWith(
+      compareBy<InboxThreadRow> { section(attention[it.threadId] ?: GroupAttentionKind.NONE, it.pinRank) }
+        .thenBy { if (section(attention[it.threadId] ?: GroupAttentionKind.NONE, it.pinRank) == SECTION_PINNED) it.pinRank!! else 0 }
+        .thenByDescending { it.date }
+    )
+  }
+
+  fun attentionKind(unreadMentions: Int, hasUnreadReplyToSelf: Boolean): GroupAttentionKind {
+    return when {
+      unreadMentions > 0 -> GroupAttentionKind.MENTION
+      hasUnreadReplyToSelf -> GroupAttentionKind.REPLY_TO_YOU
+      else -> GroupAttentionKind.NONE
+    }
+  }
+
+  private fun section(attention: GroupAttentionKind, pinRank: Int?): Int {
+    return when {
+      attention != GroupAttentionKind.NONE -> SECTION_ATTENTION
+      pinRank != null -> SECTION_PINNED
+      else -> SECTION_REST
+    }
+  }
+}
+
+/**
+ * Keeps unchanged instances so Compose can skip rows the observer did not actually change.
+ * Returns [old] itself when nothing differs.
+ */
+object GroupsVisualPatch {
+  fun <T : Any> patch(old: List<T>, new: List<T>, id: (T) -> Long): List<T> {
+    if (old.isEmpty()) return new
+    val previous = old.associateBy(id)
+    val merged = new.map { item -> previous[id(item)]?.takeIf { it == item } ?: item }
+    return if (merged.size == old.size && merged.indices.all { merged[it] === old[it] }) old else merged
+  }
+}

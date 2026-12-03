@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- material3_colors_light.xml -->
+
+    <color name="molly_primary_inverse_light">#C4A574</color>
+    <color name="stock_primary_inverse_light">#B6C5FA</color>
+
+    <color name="molly_primary_light">#8B5E34</color>
+    <color name="stock_primary_light">#2C58C3</color>
+
+    <color name="molly_on_primary_light">#FFFFFF</color>
+    <color name="stock_on_primary_light">#FFFFFF</color>
+
+    <color name="molly_primary_container_light">#C4A574</color>
+    <color name="stock_primary_container_light">#D2DFFB</color>
+
+    <color name="molly_on_primary_container_light">#0C0A08</color>
+    <color name="stock_on_primary_container_light">#051845</color>
+
+    <color name="molly_primary_fixed">#E8DCC8</color>
+    <color name="stock_primary_fixed">#D2DFFB</color>
+
+    <color name="molly_primary_fixed_dim">#C4A574</color>
+    <color name="stock_primary_fixed_dim">#B6C5FA</color>
+
+    <color name="molly_on_primary_fixed">#0C0A08</color>
+    <color name="stock_on_primary_fixed">#051845</color>
+
+    <color name="molly_on_primary_fixed_variant">#4A3524</color>
+    <color name="stock_on_primary_fixed_variant">#464B5C</color>
+
+    <color name="molly_secondary_light">#3A4550</color>
+    <color name="stock_secondary_light">#586071</color>
+
+    <color name="molly_on_secondary_light">#FFFFFF</color>
+    <color name="stock_on_secondary_light">#FFFFFF</color>
+
+    <color name="molly_secondary_container_light">#B0B8C0</color>
+    <color name="stock_secondary_container_light">#DCE5F9</color>    <!-- Variant of #DCE1F9 -->
+
+    <color name="molly_on_secondary_container_light">#1E252C</color>
+    <color name="stock_on_secondary_container_light">#151D2C</color>
+
+    <color name="molly_secondary_fixed">#D5DAE0</color>
+    <color name="stock_secondary_fixed">#DCE1F9</color>
+
+    <color name="molly_secondary_fixed_dim">#B0B8C0</color>
+    <!-- <color name="stock_secondary_fixed_dim">#C1C6DD</color> -->    <!-- Conflicts with stock_secondary_dark -->
+
+    <color name="molly_on_secondary_fixed">#1E252C</color>
+    <color name="stock_on_secondary_fixed">#151D2C</color>
+
+    <color name="molly_on_secondary_fixed_variant">#3A4550</color>
+    <color name="stock_on_secondary_fixed_variant">#414659</color>
+
+    <color name="molly_surface_inverse_light">#2A221A</color>
+    <color name="stock_surface_inverse_light">#31343E</color>
+
+    <color name="molly_surface_variant_light">#E8DCC8</color>
+    <color name="stock_surface_variant_light">#E7EBF3</color>
+
+    <color name="molly_surface_light">#F4EFE4</color>
+    <color name="stock_surface_light">#FBFCFF</color>
+
+    <color name="molly_background_light">#F4EFE4</color>
+    <color name="stock_background_light">#FBFCFF</color>
+
+    <color name="molly_surface_dim_light">#D6C4A8</color>
+    <color name="stock_surface_dim_light">#E3E7F1</color>    <!-- Previously signal_light_colorSurface5 -->
+
+    <color name="molly_surface_container_highest_light">#E8DCC8</color>
+    <color name="stock_surface_container_highest_light">#E6EAF3</color>     <!-- Previously signal_light_colorSurface4 -->
+
+    <color name="molly_surface_container_high_light">#E8DCC8</color>
+    <color name="stock_surface_container_high_light">#E8ECF4</color>        <!-- Previously signal_light_colorSurface3 -->
+
+    <color name="molly_surface_container_light">#EDE6D8</color>
+    <color name="stock_surface_container_light">#EDF0F6</color>             <!-- Previously signal_light_colorSurface2 -->
+
+    <color name="molly_surface_container_low_light">#F1EBE0</color>
+    <color name="stock_surface_container_low_light">#F2F5F9</color>         <!-- Previously signal_light_colorSurface1 -->
+
+    <color name="molly_surface_bright_light">#F4EFE4</color>
+    <color name="stock_surface_bright_light">#FBFCFF</color>
+
+    <color name="molly_surface_container_lowest_light">#F7F3EB</color>
+
+    <color name="molly_on_surface_inverse_light">#F4EFE4</color>
+    <!-- <color name="stock_on_surface_inverse_light">#EDF0F6</color> -->   <!-- Conflicts with stock_surface_container_light -->
+
+    <color name="molly_on_surface_light">#0C0A08</color>     <!-- Variant of #171719 -->
+    <color name="stock_on_surface_light">#1B1B1D</color>     <!-- Different from stock_on_background_light #1B1D1D but it should be the same -->
+
+    <color name="molly_on_background_light">#0C0A08</color>
+    <color name="stock_on_background_light">#1B1D1D</color>
+
+    <color name="molly_on_surface_variant_light">#5C5348</color>
+    <color name="stock_on_surface_variant_light">#545863</color>
+
+    <color name="molly_outline_light">#6E7A70</color>
+    <color name="stock_outline_light">#808389</color>
+
+    <color name="molly_outline_variant_light">#B5A690</color>
+    <color name="stock_outline_variant_light">#BBBFC8</color>    <!-- Previously signal_light_colorOnSurfaceVariant1 -->
+
+    <color name="molly_error_light">#E00052</color>
+    <color name="stock_error_light">#BA1B1B</color>
+
+    <color name="molly_on_error_light">#FFFFFF</color>
+
+    <color name="molly_error_container_light">#FDC7DB</color>
+    <color name="stock_error_container_light">#FFDAD4</color>
+
+    <color name="molly_on_error_container_light">#6D0028</color>
+
+    <color name="molly_tertiary_light">#6B4E32</color>
+
+    <color name="molly_on_tertiary_light">#FFFFFF</color>
+
+    <color name="molly_tertiary_container_light">#C4A574</color>
+
+    <color name="molly_on_tertiary_container_light">#1C1712</color>
+
+    <color name="molly_tertiary_fixed">#E8DCC8</color>
+
+    <color name="molly_tertiary_fixed_dim">#C4A574</color>
+
+    <color name="molly_on_tertiary_fixed">#1C1712</color>
+
+    <color name="molly_on_tertiary_fixed_variant">#6B4E32</color>
+
+    <!-- material3_colors_dark.xml -->
+
+    <color name="molly_primary_inverse_dark">#8B5E34</color>
+    <color name="stock_primary_inverse_dark">#2C58C3</color>
+
+    <color name="molly_primary_dark">#C4A574</color>
+    <color name="stock_primary_dark">#B6C5FA</color>
+
+    <color name="molly_on_primary_dark">#0C0A08</color>
+    <color name="stock_on_primary_dark">#1E2438</color>
+
+    <color name="molly_primary_container_dark">#4A3524</color>
+    <color name="stock_primary_container_dark">#464B5C</color>
+
+    <color name="molly_on_primary_container_dark">#F0E6D4</color>
+    <color name="stock_on_primary_container_dark">#DBE1FC</color>
+
+    <color name="molly_secondary_dark">#B0B8C0</color>
+    <color name="stock_secondary_dark">#C1C6DD</color>
+
+    <color name="molly_on_secondary_dark">#1E252C</color>
+    <color name="stock_on_secondary_dark">#2A3042</color>
+
+    <color name="molly_secondary_container_dark">#3A4550</color>
+    <color name="stock_secondary_container_dark">#414659</color>
+
+    <color name="molly_on_secondary_container_dark">#DCE1E6</color>
+    <color name="stock_on_secondary_container_dark">#DCE1F9</color>
+
+    <color name="molly_surface_inverse_dark">#E8DCC8</color>
+    <color name="stock_surface_inverse_dark">#E6EAF3</color>
+
+    <color name="molly_surface_variant_dark">#3A3228</color>
+    <color name="stock_surface_variant_dark">#303133</color>
+
+    <color name="molly_surface_dark">#0C0A08</color>
+    <color name="stock_surface_dark">#1B1C1F</color>
+
+    <color name="molly_background_dark">#0C0A08</color>
+    <color name="stock_background_dark">#1B1C1F</color>
+
+    <color name="molly_surface_bright_dark">#2A221A</color>
+    <color name="stock_surface_bright_dark">#31343E</color>      <!-- Previously signal_dark_colorSurface5 -->
+
+    <color name="molly_surface_container_highest_dark">#2A221A</color>
+    <color name="stock_surface_container_highest_dark">#2E3039</color>      <!-- Previously signal_dark_colorSurface4 -->
+
+    <color name="molly_surface_container_high_dark">#241C16</color>
+    <color name="stock_surface_container_high_dark">#2C2F37</color>         <!-- Previously signal_dark_colorSurface3 -->
+
+    <color name="molly_surface_container_dark">#1C1712</color>
+    <color name="stock_surface_container_dark">#272A31</color>              <!-- Previously signal_dark_colorSurface2 -->
+
+    <color name="molly_surface_container_low_dark">#16120E</color>
+    <color name="stock_surface_container_low_dark">#23242A</color>          <!-- Previously signal_dark_colorSurface1 -->
+
+    <color name="molly_surface_dim_dark">#0C0A08</color>
+    <color name="stock_surface_dim_dark">#1B1C1F</color>
+
+    <color name="molly_surface_container_lowest_dark">#0C0A08</color>
+
+    <color name="molly_on_surface_inverse_dark">#1C1712</color>
+    <!-- <color name="stock_on_surface_inverse_dark">#31343E</color> -->    <!-- Conflicts with stock_surface_bright_dark -->
+
+    <color name="molly_on_surface_dark">#F0E6D4</color>
+    <color name="stock_on_surface_dark">#E2E1E5</color>
+
+    <color name="molly_on_background_dark">#F0E6D4</color>
+    <color name="stock_on_background_dark">#E2E1E5</color>
+
+    <color name="molly_on_surface_variant_dark">#D2C6B4</color>
+    <color name="stock_on_surface_variant_dark">#BEBFC5</color>
+
+    <color name="molly_outline_dark">#A89880</color>
+    <color name="stock_outline_dark">#5C5E65</color>
+
+    <color name="molly_outline_variant_dark">#6B5E4E</color>
+    <color name="stock_outline_variant_dark">#4D5059</color>    <!-- Previously signal_dark_colorOnSurfaceVariant1 -->
+
+    <color name="molly_error_dark">#FE006E</color>
+    <color name="stock_error_dark">#FFB4A9</color>
+
+    <color name="molly_on_error_dark">#63012C</color>
+
+    <color name="molly_error_container_dark">#A40449</color>
+    <color name="stock_error_container_dark">#930006</color>
+
+    <color name="molly_on_error_container_dark">#FFDAD6</color>
+
+    <color name="molly_tertiary_dark">#C4A574</color>
+
+    <color name="molly_on_tertiary_dark">#0C0A08</color>
+
+    <color name="molly_tertiary_container_dark">#C4A574</color>
+
+    <color name="molly_on_tertiary_container_dark">#0C0A08</color>
+
+    <!-- material3_colors.xml -->
+
+    <color name="molly_surface_variant_16_no_alpha_light">#DCCDBD</color>
+    <color name="stock_surface_variant_16_no_alpha_light">#D5D8DE</color>
+
+    <color name="molly_surface_variant_32_no_alpha_light">#B9A99B</color>
+    <color name="stock_surface_variant_32_no_alpha_light">#B8BCC5</color>
+
+    <!-- core_colors.xml -->
+
+    <color name="molly_core_ultramarine">#8B5E34</color>
+    <color name="stock_core_ultramarine">#2C6BED</color>
+
+    <color name="molly_core_ultramarine_dark">#4A3524</color>
+    <color name="stock_core_ultramarine_dark">#1851B4</color>
+
+    <color name="molly_core_ultramarine_icon">#B8956C</color>   <!-- Petasos brass -->
+    <color name="stock_core_ultramarine_icon">#3A76F0</color>
+
+    <color name="molly_core_ultramarine_light">#C4A574</color>
+    <color name="stock_core_ultramarine_light">#6191F3</color>
+
+    <color name="molly_core_ultramarine_medium">#E8DCC8</color>
+    <color name="stock_core_ultramarine_medium">#B0C8F9</color>
+
+    <color name="molly_core_green">#4CAF50</color>
+    <color name="stock_core_green">#4CAF50</color>
+
+    <color name="molly_core_yellow">#FFD624</color>
+    <color name="stock_core_yellow">#FFD624</color>
+
+    <color name="molly_core_red_highlight">#EF5350</color>
+    <color name="stock_core_red_highlight">#EF5350</color>
+
+    <color name="molly_core_red">#F44336</color>
+    <color name="stock_core_red">#F44336</color>
+
+    <color name="molly_core_red_shade">#E51D0E</color>
+    <color name="stock_core_red_shade">#E51D0E</color>
+
+    <!-- ChatColorsPalette.kt -->
+
+    <color name="molly_chat_colors_ultramarine">#A67C52</color> <!-- Petasos brass -->
+    <color name="stock_chat_colors_ultramarine">#6058CA</color>
+
+    <!-- UsernameQrCodeColorScheme.kt -->
+
+    <color name="molly_username_qr_code_blue_border">#506ECD</color>
+    <color name="stock_username_qr_code_blue_border">#506ECD</color>
+
+    <color name="molly_username_qr_code_blue_foreground">#2449C0</color>
+    <color name="stock_username_qr_code_blue_foreground">#2449C0</color>
+
+    <color name="molly_username_qr_code_blue_background">#EDF0FA</color>
+    <color name="stock_username_qr_code_blue_background">#EDF0FA</color>
+
+    <!-- drawables/* -->
+
+    <color name="molly_gradient_A_1">#E8DCC8</color>
+    <color name="stock_gradient_A_1">#D2D8FE</color>
+
+    <color name="molly_gradient_A_2">#D4C4A8</color>
+    <color name="stock_gradient_A_2">#B0BCFC</color>
+
+    <color name="molly_gradient_B_1">#F0E6D4</color>
+    <color name="stock_gradient_B_1">#EDF3FF</color>
+
+    <color name="molly_gradient_B_2">#E2D4BC</color>
+    <color name="stock_gradient_B_2">#E2E8FF</color>
+
+    <color name="molly_gradient_C_1">#A67C52</color>
+    <color name="stock_gradient_C_1">#3B45FD</color>
+
+    <color name="molly_gradient_C_2">#8B5E34</color>
+    <color name="stock_gradient_C_2">#1F2AFD</color>
+
+    <color name="molly_gradient_D_1">#E8DCC8</color>
+    <color name="stock_gradient_D_1">#D2D8FE</color>
+
+    <color name="molly_gradient_D_2">#D6C4A8</color>
+    <color name="stock_gradient_D_2">#C1C7FE</color>
+
+    <color name="molly_other_1">#EDE6D8</color>
+    <color name="stock_other_1">#E0E5FF</color>
+
+    <color name="molly_other_2">#C5BBA8</color>
+    <color name="stock_other_2">#ABBDE1</color>
+
+    <color name="molly_other_3">#8A8274</color>
+    <color name="stock_other_3">#858FA8</color>
+
+    <color name="molly_other_4">#C4A574</color>
+    <color name="stock_other_4">#A0A7FE</color>
+
+    <color name="molly_other_5">#E8DCC8</color>
+    <color name="stock_other_5">#D2D8FE</color>
+
+    <color name="molly_other_6">#8B5E34</color>
+    <color name="stock_other_6">#3C46FE</color>
+
+    <color name="molly_other_7">#A67C52</color>
+    <color name="stock_other_7">#3B45FD</color>
+
+    <color name="molly_other_8">#E8DCC8</color>
+    <color name="stock_other_8">#E3E8FE</color>
+
+    <color name="molly_other_9">#A67C52</color>
+    <color name="stock_other_9">#666EE5</color>
+
+    <color name="molly_other_10">#4A3524</color>
+    <color name="stock_other_10">#020BAC</color>
+
+    <color name="molly_other_11">#C4A574</color>
+    <color name="stock_other_11">#9CA4EF</color>
+
+    <color name="molly_other_12">#B8956C</color>
+    <color name="stock_other_12">#505AF2</color>
+
+    <color name="molly_other_13">#F4EFE4</color>    <!-- Variant of #F6F6FF -->
+    <color name="stock_other_13">#FBFCFE</color>    <!-- Variant of #FBFCFF -->
+
+    <color name="molly_other_14">#5C5348</color>
+    <color name="stock_other_14">#50679F</color>
+
+    <color name="molly_other_15">#C5BBA8</color>
+    <color name="stock_other_15">#C5BBA8</color>
+
+    <color name="molly_other_16">#8B5E34</color>
+    <color name="stock_other_16">#8B5E34</color>
+
+    <color name="molly_other_17">#E8DCC8</color>
+    <color name="stock_other_17">#E8DCC8</color>
+
+    <color name="molly_other_18">#2A221A</color>
+    <color name="stock_other_18">#2A221A</color>
+
+    <color name="molly_other_19">#5C5348</color>
+    <color name="stock_other_19">#5C5348</color>
+
+    <color name="molly_other_20">#D4C4A8</color>
+    <color name="stock_other_20">#D4C4A8</color>
+
+    <color name="molly_other_21">#F0E6D4</color>
+    <color name="stock_other_21">#F0E6D4</color>
+
+    <color name="molly_other_22">#C5BBA8</color>
+    <color name="stock_other_22">#C5BBA8</color>
+
+    <color name="molly_other_23">#D5DAE0</color>
+    <color name="stock_other_23">#D5DAE0</color>
+
+    <color name="molly_other_24">#B0B8C0</color>
+    <color name="stock_other_24">#B0B8C0</color>
+
+    <color name="molly_other_25">#5C5348</color>
+    <color name="stock_other_25">#5C5348</color>
+
+    <color name="molly_other_26">#EDE6D8</color>
+    <color name="stock_other_26">#EDE6D8</color>
+
+    <color name="molly_other_27">#C5BBA8</color>
+    <color name="stock_other_27">#C5BBA8</color>
+
+    <color name="molly_other_28">#A67C52</color>    <!-- Variant of #B8956C -->
+    <color name="stock_other_28">#505AF5</color>    <!-- Variant of #505AF2 -->
+
+    <color name="molly_other_29">#B8956C</color>
+    <color name="stock_other_29">#5C66FD</color>
+
+    <color name="molly_neutral_variant_light">#6E675C</color>
+    <color name="stock_neutral_variant_light">#70747D</color>
+
+</resources>
