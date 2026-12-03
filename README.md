@@ -1,84 +1,63 @@
-# Petasos - The Signal Fork
-
 <p align="center">
-  <img src="docs/assets/petasos-icon.svg" alt="Petasos icon" width="240">
+  <img src="docs/assets/petasos-feature-graphic.svg" alt="Petasos" width="720">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Hoka-Mobile/petasos/releases/latest"><img src="https://img.shields.io/github/downloads/Hoka-Mobile/petasos/total?style=flat&amp;label=release%20downloads&amp;color=687E59&amp;labelColor=5A4033" alt="Total release asset downloads"></a>
-  <a href="https://github.com/Hoka-Mobile/petasos/releases"><img src="https://img.shields.io/badge/Android-8.1%2B-2F4F3A?style=flat&amp;labelColor=5A4033" alt="Android 8.1 or newer"></a>
-  <a href="https://github.com/Hoka-Mobile/petasos/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-687E59?style=flat&amp;labelColor=5A4033" alt="AGPL 3.0 only"></a>
+  <img src="docs/assets/petasos-icon.svg" alt="Petasos mark" width="160">
 </p>
 
-Welcome!  Petasos is an independent Android messenger built on [Signal](https://signal.org/) and [Molly](https://molly.im/). It uses the Signal network for private messages and calls, with Molly's protections for data stored on your device.  [We contribute](https://github.com/mollyim/mollyim-android/pull/852) [back upstream](https://github.com/mollyim/mollyim-android/pull/853).
+# Petasos
 
-Petasos builds on the work of [Molly](https://github.com/mollyim/mollyim-android), supporting newer Signal releases, and develops new functionality independently.
+A Signal-compatible Android messenger for people who want the protocol, not the Google stack. This tree is a GrapheneOS-friendly FOSS build with extra traffic, map, and inbox controls.
 
-## Download
+Latest APK: [v8.36.3-3 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-3) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
 
-The arm64-v8a APK for this tree is on the [Releases page](https://github.com/Hoka-Mobile/petasos/releases). Package `im.petasos.app`. It can sit alongside Signal or Molly. It will not update an official Obtainium or F-Droid Petasos install, because those use a different signing key.
+## Why this exists
 
-See [PIXEL8-GRAPHENE-INSTALL.md](docs/PIXEL8-GRAPHENE-INSTALL.md) for GrapheneOS install notes.
+Signal's cryptography is sound. The official app still assumes Google Play services, and other forks still leave timing leaks, device fingerprints, and map traffic on the table. Petasos keeps the Signal network and Molly's on-device encryption, then adds the controls we want on a locked-down phone.
 
-_[Throw the dog a bone? 🐶🦴](https://liberapay.com/Petasos)_ - It helps me speed up development - I want to work on a desktop client too.
+It is not Signal. It is not Molly. It is not an official Petasos Obtainium/F-Droid build either: this APK is signed with the Hoka-Mobile key. Uninstall the other copy first if Android refuses the update.
 
-## Features
+## Is this safe to run?
 
-The releases retain Signal's messaging and calling features and Molly's additions, including:
+Short version: **the crypto is Signal's, the source is here, and this APK is the FOSS arm64 build of this tree.** Read it. Hash it. Decide.
 
-- Passphrase encryption for the local message database and automatic locking.
-- Clearing sensitive data from memory and the option to disable debug logging.
-- Blocking messages and calls from unknown contacts.
-- Scheduled local backups.
-- Proxy and Tor support.
-- WebSocket and UnifiedPush notifications as alternatives to Google's push service.
-- Careless Whisper mitigations: randomized receipt timing and no delivery receipts for silent probes (reactions / edits / deletes). See [docs/PRIVACY-HARDENING.md](docs/PRIVACY-HARDENING.md).
-- Outbound images strip ICC / OEM color-profile identifiers that can reveal OS or device family.
+- Messages and calls still use the Signal protocol, on Signal's servers. Signal's [terms](https://signal.org/legal/) apply.
+- The local database is passphrase-encrypted (Molly's model). The phone can lock itself.
+- This release is **FOSS**: no Firebase, no FCM, no Google Maps SDK. Notifications default to WebSocket. Natives are **arm64-v8a** and 16 KB page-aligned for GrapheneOS.
+- You can check the APK: `sha256sum` against the sidecar on the release, then `apksigner verify --print-certs`. Expected signer SHA-256 is in [docs/PIXEL8-GRAPHENE-INSTALL.md](docs/PIXEL8-GRAPHENE-INSTALL.md).
+- Nobody has sold you an audit of this whole tree. If that is a deal-breaker, do not install it. Open an issue if you find a problem, or use [private reporting](https://github.com/Hoka-Mobile/petasos/security/advisories/new).
 
-> [!CAUTION]
-> ***If you use Unifiedpush only do so with a server you entrust your entire account and all the metadata of your account.*** (I found, reported, and verified this new major security risk to the Mollysocket developer - more details will be disclosed at a later date.)
+**UnifiedPush:** only with a MollySocket **you** run. A public or shared distributor can see account metadata. Prefer WebSocket unless you fully trust that server.
 
-## Free and open source
+## What is unique here
 
-Petasos is free and open-source software. Optional FCM notifications use an open-source client and Google's FCM service; WebSocket and [UnifiedPush](https://unifiedpush.org/) are alternatives.
+**Incognito chats.** Settings → Petasos → Incognito. Long-press a chat and choose Open Incognito: you can read it without marking messages read or sending read receipts.
 
-UnifiedPush lets you choose a notification provider. It requires access to a [MollySocket](https://github.com/mollyim/mollysocket) server, *use your own!* **Do not use a public one!** UnifiedPush has never been available on linked devices. Android battery restrictions can affect notification delivery.
+**DMs / Groups inbox.** Visual cards for DMs and Groups, or a classic folder list. Custom folders sit in the same chip row. Settings → Chats picks the mode. Group cards show the latest message, up to two images, a mute mark, and an `@` outline when you were mentioned.
 
-## Compatibility with Signal
+**Maps, in-app.** Share a location or a driving ETA without Google Maps. OSM tiles, optional offline pack, routes stay inside the app. Built for GrapheneOS.
 
-Petasos connects to Signal's servers and can communicate with Signal contacts. You can install Petasos alongside Signal or Molly.
+**Traffic privacy.** Settings → Privacy → Traffic privacy. Receipts are delayed so Careless Whisper-style timing probes are less useful; silent receipts for reactions, edits, and deletes are not sent; you can get an alert if someone probes you. Outbound photos drop ICC / OEM colour profiles that can fingerprint your OS.
 
-To use the same Signal account in two apps, one must be linked as a secondary device. Registering the same phone number independently in a second app will disconnect the first. You can also use separate numbers for separate accounts.
+**Hardening.** Require phone authentication to see the backup recovery key. Require the current PIN to change recovery PIN settings. Skip auto-download of media in muted groups. Proxy and Tor still work.
 
-Signal's [Terms and Privacy Policy](https://signal.org/legal/) apply when using its service.
+**Labs (Settings → Petasos).** Better Search (filter by date and sender), starred messages, story archive controls.
 
-## Security
-Petasos's native libraries (including libringrtc and libsignal) combine Signal sources, all of Molly's proxy protections, plus Petasos adaptations. [Release-engineering PR #17 documents their origins and testing.](https://github.com/0cwa/petasos-release-engineering/pull/17)
-See the [source verification guide](docs/security/VERIFY.md) to verify the source used for a build.
+Everything Signal and Molly already did for messaging, calling, local backups, unknown-sender blocking, and RAM wiping is still there.
 
-## Backups
+## Install (Pixel 8 / GrapheneOS)
 
-Petasos supports local Signal-format backups. Restoring a backup requires an app version that supports the version of the backup being imported.
+1. Download `petasos-pixel8-arm64.apk` from [Releases](https://github.com/Hoka-Mobile/petasos/releases/latest).
+2. Check the SHA-256 on that page.
+3. Sideload it. Package is `im.petasos.app`.
 
-## Feedback
+Full notes: [docs/PIXEL8-GRAPHENE-INSTALL.md](docs/PIXEL8-GRAPHENE-INSTALL.md). Build it yourself: [docs/BUILD.md](docs/BUILD.md).
 
-<p align="left">
-  <a href="https://github.com/Hoka-Mobile/petasos/commits/main/"><img src="https://img.shields.io/github/last-commit/Hoka-Mobile/petasos?style=flat&amp;labelColor=5A4033&amp;label=last%20commit" alt="Last commit on main"></a>
-  <a href="https://github.com/Hoka-Mobile/petasos/issues"><img src="https://img.shields.io/github/issues/Hoka-Mobile/petasos?style=flat&amp;labelColor=5A4033&amp;label=issues" alt="Open GitHub issues"></a>
-  <a href="https://github.com/Hoka-Mobile/petasos/pulls"><img src="https://img.shields.io/github/issues-pr/Hoka-Mobile/petasos?style=flat&amp;labelColor=5A4033&amp;label=PRs" alt="Open pull requests"></a>
-  <a href="https://github.com/Hoka-Mobile/petasos/security/advisories/new"><img src="https://img.shields.io/badge/security-report%20privately-687E59?style=flat&amp;labelColor=5A4033" alt="Report vulnerabilities privately"></a>
-</p>
+Petasos can sit next to Signal or Molly. To use the **same** Signal account, link this app as a secondary device. Registering the number here as primary will kick the other app off.
 
-[Report bugs or suggest changes](https://github.com/Hoka-Mobile/petasos/issues) in this repository.
+## Source
 
-## Contributing
+This GitHub account publishes this tree. Fork and PR against `Hoka-Mobile/petasos`. Contributor setup: [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
-Fork pull requests are welcome. The [contributor guide](.github/CONTRIBUTING.md) covers local setup, builds, and submitting a pull request.
-
-## License
-
-Licensed under the GNU Affero General Public License, version 3 only ([AGPL-3.0-only](LICENSE)). See [LEGAL.md](docs/LEGAL.md) for legal and copyright information.
-
-## Acknowledgements
-
-Petasos is independent of Signal and Molly and builds on the work of their contributors.
+Petasos is independent of Signal Messenger and the Signal Foundation. It includes work from Signal and Molly contributors; see [LEGAL.md](docs/LEGAL.md).
