@@ -7,7 +7,6 @@ package org.thoughtcrime.securesms.groupsvisual
 
 import androidx.annotation.WorkerThread
 import org.signal.core.database.select
-import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.requireLong
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MessageTable
@@ -50,7 +49,6 @@ object GroupsVisualBrowseRepository {
     return CardEnrichment(
       coverMedia = loadCoverMedia(threadId),
       extraSnippets = loadExtraSnippets(threadId),
-      recentPosterIds = loadRecentPosterIds(threadId),
       attentionPreview = preview?.media,
       attentionPreviewText = preview?.text
     )
@@ -95,33 +93,6 @@ object GroupsVisualBrowseRepository {
         }
       }
     return bodies.drop(1).filter { it.isNotBlank() }.take(2)
-  }
-
-  @WorkerThread
-  private fun loadRecentPosterIds(threadId: Long): List<RecipientId> {
-    val ids = linkedSetOf<RecipientId>()
-    SignalDatabase.readableDatabase
-      .select(MessageTable.FROM_RECIPIENT_ID)
-      .from(MessageTable.TABLE_NAME)
-      .where(
-        """
-          ${MessageTable.THREAD_ID} = ? AND
-          ${MessageTable.STORY_TYPE} = 0 AND
-          ${MessageTable.PARENT_STORY_ID} <= 0 AND
-          ${MessageTable.SCHEDULED_DATE} = -1 AND
-          ${MessageTable.FROM_RECIPIENT_ID} > 0
-        """.trimIndent(),
-        threadId
-      )
-      .orderBy("${MessageTable.DATE_RECEIVED} DESC")
-      .limit(40)
-      .run()
-      .use { cursor ->
-        while (cursor.moveToNext() && ids.size < 4) {
-          ids += RecipientId.from(cursor.requireLong(MessageTable.FROM_RECIPIENT_ID))
-        }
-      }
-    return ids.toList()
   }
 
   @WorkerThread

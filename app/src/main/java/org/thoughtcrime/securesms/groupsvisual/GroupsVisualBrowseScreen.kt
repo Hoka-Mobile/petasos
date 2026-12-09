@@ -251,7 +251,6 @@ fun InboxUnreadFilterBanner(
   }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GroupsVisualBrowseGrid(
   state: GroupsVisualBrowseState,
@@ -267,26 +266,32 @@ fun GroupsVisualBrowseGrid(
   var refreshing by remember { mutableStateOf(false) }
   val pullState = rememberPullToRefreshState()
   val gridState = rememberLazyGridState()
-  val cards = rememberUpdatedState(state.groupCards)
   val endReached = rememberUpdatedState(state.groupsEndReached)
   val haptics = LocalHapticFeedback.current
 
   // Enrich only what is laid out on screen (visibleItemsInfo excludes prefetched items); re-requests when a
   // visible card's date or attention changes, and lets the ViewModel cancel tiles that scrolled off.
-  // Leaving the grid (tab switch) cancels any in-flight enrichment.
+  // Leaving the grid (tab switch) cancels any in-flight enrichment. Wait for scroll idle so flings
+  // do not start cover I/O for tiles that are only briefly on screen.
   DisposableEffect(Unit) {
     onDispose { onVisibleCards(emptyList()) }
   }
 
-  LaunchedEffect(gridState) {
+  val cardsById = remember(state.groupCards) { state.groupCards.associateBy { it.threadId } }
+
+  LaunchedEffect(gridState, cardsById) {
     snapshotFlow {
-      val byId = cards.value.associateBy { it.threadId }
-      gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-        (info.key as? Long)?.let { byId[it] }?.let { VisibleCard(it.threadId, it.enrichKey) }
+      if (gridState.isScrollInProgress) {
+        null
+      } else {
+        gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+          (info.key as? Long)?.let { cardsById[it] }?.let { VisibleCard(it.threadId, it.enrichKey) }
+        }
       }
     }
+      .filter { it != null }
       .distinctUntilChanged()
-      .collect { onVisibleCards(it) }
+      .collect { onVisibleCards(it!!) }
   }
 
   LaunchedEffect(gridState) {
@@ -387,8 +392,7 @@ fun GroupsVisualBrowseGrid(
             card = card,
             enrichment = enrichment[card.threadId],
             onClick = { onOpenGroup(card) },
-            onLongClick = { onThreadLongPress(card.threadId, it) },
-            modifier = Modifier.animateItem()
+            onLongClick = { onThreadLongPress(card.threadId, it) }
           )
         }
       }
@@ -396,7 +400,6 @@ fun GroupsVisualBrowseGrid(
   }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DirectMessagesList(
   state: GroupsVisualBrowseState,
@@ -506,8 +509,7 @@ fun DirectMessagesList(
               DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), item.date).first
             },
             onClick = { onOpen(item) },
-            onLongClick = { onThreadLongPress(item.threadId, it) },
-            modifier = Modifier.animateItem()
+            onLongClick = { onThreadLongPress(item.threadId, it) }
           )
         }
       }
@@ -978,11 +980,14 @@ fun ChatsListWithGroupsMode(
     }
 
     Box(modifier = Modifier.weight(1f)) {
-      // Keep ConversationListFragment composed on Groups/DMs so long-press can show the Molly menu.
+      // Keep ConversationListFragment attached for long-press menus. Size it out of layout while
+      // Groups/DMs are up so the hidden All list is not measured or drawn under the overlay.
       Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .graphicsLayer { alpha = if (overlay) 0f else 1f }
+        modifier = if (overlay) {
+          Modifier.size(0.dp)
+        } else {
+          Modifier.fillMaxSize()
+        }
       ) {
         listContent()
       }

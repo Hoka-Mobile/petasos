@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.rememberFragmentState
+import org.signal.core.ui.compose.SafeAndroidFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -47,6 +48,7 @@ import org.thoughtcrime.securesms.conversationlist.ConversationListFragment
 import org.thoughtcrime.securesms.database.ThreadTable
 import org.thoughtcrime.securesms.groupsvisual.ChatsListWithGroupsMode
 import org.thoughtcrime.securesms.groupsvisual.GroupsVisualBrowseViewModel
+import org.thoughtcrime.securesms.groupsvisual.InboxChrome
 import org.thoughtcrime.securesms.main.MainDetailRoute
 import org.thoughtcrime.securesms.messagedetails.MessageDetailsFragment
 
@@ -82,12 +84,18 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
   )
   var conversationListFragment by remember { mutableStateOf<ConversationListFragment?>(null) }
   val browseState by viewModel.state.collectAsStateWithLifecycle()
+  val overlay = InboxChrome.showsBrowseOverlay(browseState.style, browseState.tab)
 
   LaunchedEffect(conversationListFragment, browseState.selectedFolderId, browseState.folders) {
     val fragment = conversationListFragment ?: return@LaunchedEffect
     val folderId = browseState.selectedFolderId ?: return@LaunchedEffect
     val folder = browseState.folders.find { it.id == folderId } ?: return@LaunchedEffect
     fragment.onChatFolderClicked(folder)
+  }
+
+  // Groups/DMs keep the fragment attached for long-press menus, but pause RecyclerView binding.
+  LaunchedEffect(overlay, conversationListFragment) {
+    conversationListFragment?.setBrowseOverlayActive(overlay)
   }
 
   ChatsListWithGroupsMode(
@@ -146,7 +154,6 @@ private fun ConversationEntry(route: MainDetailRoute.Conversation) {
   val context = LocalContext.current
   val navigatorProvider = context as? MainNavigator.NavigatorProvider
   val deferredEnter = LocalDeferredEnter.current
-  val fragmentState = key(route) { rememberFragmentState() }
   val arguments = requireNotNull(ConversationIntents.createBuilderSync(context, route.conversationArgs).build().extras) {
     "Handed null Conversation intent arguments."
   }
@@ -158,20 +165,23 @@ private fun ConversationEntry(route: MainDetailRoute.Conversation) {
     navigatorProvider?.onFirstRender()
   }
 
-  AndroidFragment(
-    clazz = ConversationFragment::class.java,
-    fragmentState = fragmentState,
-    arguments = arguments,
-    modifier = Modifier
-      .background(MaterialTheme.colorScheme.background)
-      .fillMaxSize()
-  ) { fragment ->
-    backPressedState.attach(fragment)
+  // Keyed by route so saved state follows the chat; SafeAndroidFragment skips dispose save if
+  // NavDisplay movable / deferred-enter discard already removed the fragment.
+  key(route) {
+    SafeAndroidFragment(
+      clazz = ConversationFragment::class.java,
+      arguments = arguments,
+      modifier = Modifier
+        .background(MaterialTheme.colorScheme.background)
+        .fillMaxSize()
+    ) { fragment ->
+      backPressedState.attach(fragment)
 
-    fragment.viewLifecycleOwner.lifecycleScope.launch {
-      fragment.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        fragment.didFirstFrameRender.first { it }
-        deferredEnter.start()
+      fragment.viewLifecycleOwner.lifecycleScope.launch {
+        fragment.repeatOnLifecycle(Lifecycle.State.STARTED) {
+          fragment.didFirstFrameRender.first { it }
+          deferredEnter.start()
+        }
       }
     }
   }

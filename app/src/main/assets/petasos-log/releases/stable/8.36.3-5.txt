@@ -1,0 +1,13 @@
+version: 8.36.3-5
+date: 2026-12-09
+tag: v8.36.3-5
+highlights: stable-8.36.3-5
+
+topic: fixes
+Leaving a chat no longer crashes when the conversation pane closes.
+
+topic: look
+Groups and DMs no longer bind the hidden All-chats list while you scroll.
+
+topic: look
+Group covers load after scrolling stops, without the unused poster query.

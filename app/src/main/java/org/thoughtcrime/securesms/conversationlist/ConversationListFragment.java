@@ -232,6 +232,8 @@ public class ConversationListFragment extends MainFragment implements Conversati
   private LifecycleDisposable                    lifecycleDisposable;
   private ChatFolderAdapter                      chatFolderAdapter;
   private RecyclerView.SmoothScroller            smoothScroller;
+  /** True while Groups/DMs overlay the list; keeps the fragment for menus but skips RV binds. */
+  private boolean                                browseOverlayActive;
 
   protected ConversationListArchiveItemDecoration archiveDecoration;
   protected ConversationListItemAnimator          itemAnimator;
@@ -546,7 +548,7 @@ public class ConversationListFragment extends MainFragment implements Conversati
     initializeFilterListener();
     SpoilerAnnotation.resetRevealedSpoilers();
 
-    if (mainToolbarViewModel.getState().getValue().getMode() != MainToolbarMode.SEARCH && list.getAdapter() != defaultAdapter) {
+    if (!browseOverlayActive && mainToolbarViewModel.getState().getValue().getMode() != MainToolbarMode.SEARCH && list.getAdapter() != defaultAdapter) {
       setAdapter(defaultAdapter);
     }
 
@@ -645,7 +647,11 @@ public class ConversationListFragment extends MainFragment implements Conversati
 
   private void closeSearchIfOpen() {
     if (isSearchOpen()) {
-      setAdapter(defaultAdapter);
+      if (browseOverlayActive) {
+        detachBrowseOverlayAdapter();
+      } else {
+        setAdapter(defaultAdapter);
+      }
       mainToolbarViewModel.setToolbarMode(MainToolbarMode.FULL);
       chatListBackHandler.setEnabled(false);
     }
@@ -875,7 +881,9 @@ public class ConversationListFragment extends MainFragment implements Conversati
   private void initializeListAdapters() {
     defaultAdapter = new ConversationListAdapter(getViewLifecycleOwner(), Glide.with(this), this, this, this);
 
-    setAdapter(defaultAdapter);
+    if (!browseOverlayActive) {
+      setAdapter(defaultAdapter);
+    }
 
     defaultAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
       @Override
@@ -1019,6 +1027,12 @@ public class ConversationListFragment extends MainFragment implements Conversati
   }
 
   private void onConversationListChanged(@NonNull List<Conversation> conversations) {
+    if (browseOverlayActive) {
+      // Keep DiffUtil data warm for when All returns; do not attach or layout ViewHolders.
+      defaultAdapter.submitList(conversations, () -> onPostSubmitList(conversations.size()));
+      return;
+    }
+
     LinearLayoutManager layoutManager    = (LinearLayoutManager) list.getLayoutManager();
     int                 firstVisibleItem = layoutManager != null ? layoutManager.findFirstCompletelyVisibleItemPosition() : -1;
 
@@ -1346,6 +1360,33 @@ public class ConversationListFragment extends MainFragment implements Conversati
         showConversationContextMenu(conversation, anchor, false, true);
       }
     });
+  }
+
+  /**
+   * While Groups/DMs cover the All list, drop the RecyclerView adapter so hidden rows are not
+   * rebound or laid out. The fragment stays attached so long-press menus still work.
+   */
+  public void setBrowseOverlayActive(boolean active) {
+    if (browseOverlayActive == active) {
+      return;
+    }
+    browseOverlayActive = active;
+    if (list == null || defaultAdapter == null) {
+      return;
+    }
+    if (active) {
+      detachBrowseOverlayAdapter();
+    } else if (mainToolbarViewModel.getState().getValue().getMode() != MainToolbarMode.SEARCH) {
+      setAdapter(defaultAdapter);
+    }
+  }
+
+  /** Drops the hidden All-list adapter without destroying the fragment or its menu callbacks. */
+  private void detachBrowseOverlayAdapter() {
+    if (list != null && list.getAdapter() != null) {
+      list.setAdapter(null);
+      activeAdapter = null;
+    }
   }
 
   private boolean showConversationContextMenu(@NonNull Conversation conversation, @NonNull View view, boolean isFromSearch) {
@@ -1730,7 +1771,9 @@ public class ConversationListFragment extends MainFragment implements Conversati
   }
 
   private void onSearchClose() {
-    if (list != null) {
+    if (browseOverlayActive) {
+      detachBrowseOverlayAdapter();
+    } else if (list != null) {
       setAdapter(defaultAdapter);
     }
 
@@ -1745,6 +1788,11 @@ public class ConversationListFragment extends MainFragment implements Conversati
     String trimmed = query.trim();
 
     contactSearchViewModel.setQuery(trimmed);
+
+    if (browseOverlayActive) {
+      detachBrowseOverlayAdapter();
+      return;
+    }
 
     if (!trimmed.isEmpty()) {
       if (activeAdapter != searchAdapter && list != null) {

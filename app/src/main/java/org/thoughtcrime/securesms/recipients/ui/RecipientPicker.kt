@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.fragment.compose.rememberFragmentState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -166,14 +165,12 @@ private fun RecipientSearchResultsList(
     recyclerChildClipping = clipListToPadding
   ).toArgumentBundle()
 
-  val fragmentState = rememberFragmentState()
   var currentFragment by remember { mutableStateOf<ContactSelectionListFragment?>(null) }
   val coroutineScope = rememberCoroutineScope()
   val focusManager = LocalFocusManager.current
 
   Fragments.Fragment<ContactSelectionListFragment>(
     arguments = fragmentArgs,
-    fragmentState = fragmentState,
     onUpdate = { fragment ->
       currentFragment = fragment
       fragment.view?.setPadding(0, 0, 0, 0)

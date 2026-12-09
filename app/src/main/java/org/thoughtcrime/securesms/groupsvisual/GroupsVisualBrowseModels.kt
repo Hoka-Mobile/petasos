@@ -24,13 +24,13 @@ enum class InboxBrowseTab {
     }
 
   /**
-   * ConversationListFragment stays composed on every tab so Groups/DMs long-press
-   * can reuse the Molly chat options menu.
+   * ConversationListFragment stays attached on every tab so Groups/DMs long-press can reuse the
+   * Molly chat options menu. Binding is suppressed while the overlay is showing.
    */
   val keepsConversationListAttached: Boolean
     get() = true
 
-  /** Groups and DMs draw over the hidden All list; All uses the list itself. */
+  /** Groups and DMs draw over the All list host; All uses the list itself. */
   val showsBrowseOverlay: Boolean
     get() = this != ALL
 }

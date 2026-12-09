@@ -19,9 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import androidx.fragment.compose.AndroidFragment
-import androidx.fragment.compose.FragmentState
-import androidx.fragment.compose.rememberFragmentState
 import org.signal.core.ui.compose.Fragments.Fragment
 
 /**
@@ -38,12 +35,11 @@ object Fragments {
   @Composable
   inline fun <reified T : Fragment> Fragment(
     modifier: Modifier = Modifier,
-    fragmentState: FragmentState = rememberFragmentState(),
     arguments: Bundle = Bundle.EMPTY,
     noinline onUpdate: (T) -> Unit = { }
   ) {
     if (!LocalInspectionMode.current) {
-      AndroidFragment(clazz = T::class.java, modifier, fragmentState, arguments, onUpdate)
+      SafeAndroidFragment(clazz = T::class.java, modifier = modifier, arguments = arguments, onUpdate = onUpdate)
     } else {
       Text(
         text = "[${T::class.simpleName}]",
@@ -64,12 +60,11 @@ object Fragments {
   fun <T : Fragment> Fragment(
     clazz: Class<T>,
     modifier: Modifier = Modifier,
-    fragmentState: FragmentState = rememberFragmentState(),
     arguments: Bundle = Bundle.EMPTY,
     onUpdate: (T) -> Unit = { }
   ) {
     if (!LocalInspectionMode.current) {
-      AndroidFragment(clazz = clazz, modifier, fragmentState, arguments, onUpdate)
+      SafeAndroidFragment(clazz = clazz, modifier = modifier, arguments = arguments, onUpdate = onUpdate)
     } else {
       Text(
         text = "[${clazz.simpleName}]",

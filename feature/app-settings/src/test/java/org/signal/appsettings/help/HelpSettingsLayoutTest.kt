@@ -24,7 +24,7 @@ class HelpSettingsLayoutTest : SignalLayoutStressTest() {
   fun `signal uuids`() = assertPassesLayoutChecks {
     HelpSettingsScreen(
       state = HelpSettingsState(
-        versionName = "8.36.3-4",
+        versionName = "8.36.3-5",
         developerOptionsEnabled = true,
         showSignalUuids = true,
         ownAci = "11111111-1111-1111-1111-111111111111",

@@ -1,0 +1,3 @@
+- Fix conversation pane crash when leaving a chat (Compose fragment dispose race).
+- Smoother Groups/DMs scrolling: pause hidden All-list binds, drop unused cover query, enrich covers after scroll stops.
+- Keep chat long-press menus and Signal encryption unchanged.
