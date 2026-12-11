@@ -1,0 +1,4 @@
+- Search from the default Groups/DMs inbox, then return there when search closes.
+- Message search defaults to the last 24 hours. Uncheck it to search all time.
+- DMs results are direct chats plus people you can message with no thread.
+- On Groups, type @ for recent usernames. @name word finds that person's messages.

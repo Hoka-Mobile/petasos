@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.chats
 
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,8 @@ import org.thoughtcrime.securesms.groupsvisual.ChatsListWithGroupsMode
 import org.thoughtcrime.securesms.groupsvisual.GroupsVisualBrowseViewModel
 import org.thoughtcrime.securesms.groupsvisual.InboxChrome
 import org.thoughtcrime.securesms.main.MainDetailRoute
+import org.thoughtcrime.securesms.main.MainToolbarMode
+import org.thoughtcrime.securesms.main.MainToolbarViewModel
 import org.thoughtcrime.securesms.messagedetails.MessageDetailsFragment
 
 /**
@@ -84,7 +87,10 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
   )
   var conversationListFragment by remember { mutableStateOf<ConversationListFragment?>(null) }
   val browseState by viewModel.state.collectAsStateWithLifecycle()
-  val overlay = InboxChrome.showsBrowseOverlay(browseState.style, browseState.tab)
+  val toolbarViewModel: MainToolbarViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+  val toolbarState by toolbarViewModel.state.collectAsStateWithLifecycle()
+  val searchOpen = toolbarState.mode == MainToolbarMode.SEARCH
+  val overlay = InboxChrome.showsBrowseOverlay(browseState.style, browseState.tab, searchOpen)
 
   LaunchedEffect(conversationListFragment, browseState.selectedFolderId, browseState.folders) {
     val fragment = conversationListFragment ?: return@LaunchedEffect
@@ -125,6 +131,7 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
       conversationListFragment?.onChatFolderClicked(folder)
     },
     folderCallbacks = conversationListFragment,
+    searchOpen = searchOpen,
     modifier = modifier
   ) {
     AndroidFragment(

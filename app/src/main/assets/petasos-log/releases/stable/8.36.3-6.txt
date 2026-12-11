@@ -1,0 +1,16 @@
+version: 8.36.3-6
+date: 2026-12-11
+tag: v8.36.3-6
+highlights: stable-8.36.3-6
+
+topic: fixes
+Search works from the default Groups/DMs inbox and returns there when you close it.
+
+topic: look
+Message search starts at the last 24 hours. Turn the checkbox off to search all time.
+
+topic: look
+DMs search shows direct chats and people you can message who have no thread yet.
+
+topic: look
+On Groups, @ shows recent usernames. @name word finds that person's messages.

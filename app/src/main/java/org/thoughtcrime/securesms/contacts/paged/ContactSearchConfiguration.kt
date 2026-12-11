@@ -161,10 +161,11 @@ class ContactSearchConfiguration private constructor(
      * Data: [ContactSearchData.Thread]
      * Model: [ContactSearchModels.ThreadModel]
      */
-    data class Chats(
+    data class Chats @JvmOverloads constructor(
       val isUnreadOnly: Boolean = false,
       override val includeHeader: Boolean = true,
-      override val expandConfig: ExpandConfig? = null
+      override val expandConfig: ExpandConfig? = null,
+      val threadKind: org.thoughtcrime.securesms.search.SearchFilter.ThreadKind = org.thoughtcrime.securesms.search.SearchFilter.ThreadKind.ANY
     ) : Section(SectionKey.CHATS)
 
     /**

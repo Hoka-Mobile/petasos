@@ -151,6 +151,7 @@ import org.thoughtcrime.securesms.notifications.MarkReadReceiver;
 import org.thoughtcrime.securesms.profiles.manage.username.UsernameEditFragment;
 import org.thoughtcrime.securesms.ratelimit.RecaptchaProofBottomSheetFragment;
 import org.thoughtcrime.securesms.recipients.Recipient;
+import org.thoughtcrime.securesms.search.InboxSearch;
 import org.thoughtcrime.securesms.search.MessageResult;
 import org.thoughtcrime.securesms.search.SearchFilter;
 import org.thoughtcrime.securesms.search.SearchFilterBottomSheet;
@@ -587,38 +588,49 @@ public class ConversationListFragment extends MainFragment implements Conversati
         ConversationFilterRequest conversationFilterRequest = state.getConversationFilterRequest();
         boolean                   unreadOnly                = conversationFilterRequest != null && conversationFilterRequest.getFilter() == ConversationFilter.UNREAD;
 
+        InboxSearch.Plan plan = inboxSearchPlan(state.getQuery());
+
         builder.setQuery(state.getQuery());
         builder.setSearchFilter(state.getSearchFilter());
-        builder.addSection(new ContactSearchConfiguration.Section.Chats(
-            unreadOnly,
-            true,
-            new ContactSearchConfiguration.ExpandConfig(
-                state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.CHATS),
-                (a) -> MAX_CHATS_ABOVE_FOLD
-            )
-        ));
+        if (plan.getIncludeChats()) {
+          builder.addSection(new ContactSearchConfiguration.Section.Chats(
+              unreadOnly,
+              true,
+              new ContactSearchConfiguration.ExpandConfig(
+                  state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.CHATS),
+                  (a) -> MAX_CHATS_ABOVE_FOLD
+              ),
+              plan.getThreadKind()
+          ));
+        }
 
         if (!unreadOnly) {
-          builder.addSection(new ContactSearchConfiguration.Section.GroupsWithMembers(
-              true,
-              new ContactSearchConfiguration.ExpandConfig(
-                  state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.GROUPS_WITH_MEMBERS),
-                  (a) -> MAX_GROUP_MEMBERSHIPS_ABOVE_FOLD
-              )
-          ));
+          if (plan.getIncludeGroupsWithMembers()) {
+            builder.addSection(new ContactSearchConfiguration.Section.GroupsWithMembers(
+                true,
+                new ContactSearchConfiguration.ExpandConfig(
+                    state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.GROUPS_WITH_MEMBERS),
+                    (a) -> MAX_GROUP_MEMBERSHIPS_ABOVE_FOLD
+                )
+            ));
+          }
 
-          builder.addSection(new ContactSearchConfiguration.Section.ContactsWithoutThreads(
-              true,
-              new ContactSearchConfiguration.ExpandConfig(
-                  state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.CONTACTS_WITHOUT_THREADS),
-                  (a) -> MAX_CONTACTS_ABOVE_FOLD
-              )
-          ));
+          if (plan.getIncludeContactsWithoutThreads()) {
+            builder.addSection(new ContactSearchConfiguration.Section.ContactsWithoutThreads(
+                true,
+                new ContactSearchConfiguration.ExpandConfig(
+                    state.getExpandedSections().contains(ContactSearchConfiguration.SectionKey.CONTACTS_WITHOUT_THREADS),
+                    (a) -> MAX_CONTACTS_ABOVE_FOLD
+                )
+            ));
+          }
 
-          builder.addSection(new ContactSearchConfiguration.Section.Messages(
-              true,
-              null
-          ));
+          if (plan.getIncludeMessages()) {
+            builder.addSection(new ContactSearchConfiguration.Section.Messages(
+                true,
+                null
+            ));
+          }
 
           builder.withEmptyState(emptyStateBuilder -> {
             emptyStateBuilder.addSection(ContactSearchConfiguration.Section.Empty.INSTANCE);
@@ -1376,7 +1388,16 @@ public class ConversationListFragment extends MainFragment implements Conversati
     }
     if (active) {
       detachBrowseOverlayAdapter();
-    } else if (mainToolbarViewModel.getState().getValue().getMode() != MainToolbarMode.SEARCH) {
+    } else if (mainToolbarViewModel.getState().getValue().getMode() == MainToolbarMode.SEARCH) {
+      if (activeAdapter == null && list != null) {
+        String query = mainToolbarViewModel.getState().getValue().getSearchQuery().trim();
+        if (!query.isEmpty() && searchAdapter != null) {
+          setAdapter(searchAdapter);
+        } else {
+          setAdapter(defaultAdapter);
+        }
+      }
+    } else {
       setAdapter(defaultAdapter);
     }
   }
@@ -1768,6 +1789,9 @@ public class ConversationListFragment extends MainFragment implements Conversati
 
   private void onSearchOpen() {
     chatListBackHandler.setEnabled(true);
+    if (list != null && activeAdapter == null && defaultAdapter != null) {
+      setAdapter(defaultAdapter);
+    }
   }
 
   private void onSearchClose() {
@@ -1787,24 +1811,26 @@ public class ConversationListFragment extends MainFragment implements Conversati
   private void onSearchQueryUpdated(@NonNull String query) {
     String trimmed = query.trim();
 
+    contactSearchViewModel.setSearchFilter(inboxSearchPlan(trimmed).toFilter(mainToolbarViewModel.getState().getValue().getMentionRecipientId(), activeSearchFilter));
     contactSearchViewModel.setQuery(trimmed);
 
-    if (browseOverlayActive) {
-      detachBrowseOverlayAdapter();
-      return;
-    }
-
     if (!trimmed.isEmpty()) {
-      if (activeAdapter != searchAdapter && list != null) {
+      if (activeAdapter != searchAdapter && list != null && searchAdapter != null) {
         setAdapter(searchAdapter);
       }
-    } else {
-      if (activeAdapter != defaultAdapter) {
-        if (list != null) {
-          setAdapter(defaultAdapter);
-        }
-      }
+    } else if (activeAdapter != defaultAdapter && list != null && defaultAdapter != null) {
+      setAdapter(defaultAdapter);
     }
+  }
+
+  private @NonNull InboxSearch.Plan inboxSearchPlan(@NonNull String query) {
+    return InboxSearch.plan(
+        query,
+        InboxSearch.surface(SignalStore.groupsVisualBrowse().getInboxStyle(), SignalStore.groupsVisualBrowse().getInboxTab()),
+        mainToolbarViewModel.getState().getValue().getLimitMessageSearchToDay(),
+        System.currentTimeMillis(),
+        mainToolbarViewModel.getState().getValue().getMentionLabel()
+    );
   }
 
   private class ArchiveListenerCallback extends ItemTouchHelper.SimpleCallback {

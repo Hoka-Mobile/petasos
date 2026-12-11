@@ -936,13 +936,14 @@ fun ChatsListWithGroupsMode(
   onThreadLongPress: (Long, View) -> Unit,
   onFolderClick: (Long) -> Unit,
   folderCallbacks: ChatFolderAdapter.Callbacks?,
+  searchOpen: Boolean = false,
   modifier: Modifier = Modifier,
   listContent: @Composable () -> Unit
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val enrichment by viewModel.enrichment.collectAsStateWithLifecycle()
   val navigatorProvider = LocalActivity.current as? MainNavigator.NavigatorProvider
-  val overlay = InboxChrome.showsBrowseOverlay(state.style, state.tab)
+  val overlay = InboxChrome.showsBrowseOverlay(state.style, state.tab, searchOpen)
 
   // Started in both styles so returning from Settings re-reads inbox style. The conversation
   // observer itself is attached only while the visual overlay is showing.

@@ -85,10 +85,20 @@ public class SearchRepository {
 
   @WorkerThread
   public @NonNull ThreadSearchResult queryThreadsSync(@NonNull String query, boolean unreadOnly) {
+    return queryThreadsSync(query, unreadOnly, SearchFilter.ThreadKind.ANY);
+  }
+
+  @WorkerThread
+  public @NonNull ThreadSearchResult queryThreadsSync(@NonNull String query, boolean unreadOnly, @NonNull SearchFilter.ThreadKind threadKind) {
     SignalTrace.beginSection("ConversationListSearch-Threads");
     try {
       long                      start  = System.currentTimeMillis();
       List<ThreadWithRecipient> result = queryConversations(query, unreadOnly);
+      if (threadKind == SearchFilter.ThreadKind.DIRECT) {
+        result.removeIf(thread -> thread.getRecipient().isGroup());
+      } else if (threadKind == SearchFilter.ThreadKind.GROUP) {
+        result.removeIf(thread -> !thread.getRecipient().isGroup());
+      }
 
       Log.d(TAG, "[threads] Search took " + (System.currentTimeMillis() - start) + " ms");
 
@@ -102,11 +112,24 @@ public class SearchRepository {
   public @NonNull MessageSearchResult queryMessagesSync(@NonNull String query, @NonNull SearchFilter filter) {
     SignalTrace.beginSection("ConversationListSearch-Messages");
     try {
-      long start = System.currentTimeMillis();
+      long        start    = System.currentTimeMillis();
+      SearchFilter resolved = resolveAuthor(filter);
+      String       ftsQuery = resolved.getMessageQuery() != null ? resolved.getMessageQuery() : query;
 
-      List<MessageResult> messages         = queryMessages(query, filter);
-      List<MessageResult> mentionMessages  = queryMentions(convertMentionsQueryToTokens(query));
-      List<MessageResult> filteredMentions = filterMentionResults(mentionMessages, filter);
+      if (wantsAuthor(filter) && resolved.getAuthor() == null) {
+        return new MessageSearchResult(Collections.emptyList(), query);
+      }
+
+      List<MessageResult> messages;
+      List<MessageResult> mentionMessages;
+      if (Util.isEmpty(ftsQuery)) {
+        messages        = queryMessagesByAuthor(resolved);
+        mentionMessages = Collections.emptyList();
+      } else {
+        messages        = queryMessages(ftsQuery, resolved);
+        mentionMessages = queryMentions(convertMentionsQueryToTokens(ftsQuery));
+      }
+      List<MessageResult> filteredMentions = filterMentionResults(mentionMessages, resolved);
       List<MessageResult> combined         = mergeMessagesAndMentions(messages, filteredMentions);
 
       Log.d(TAG, "[messages] Search took " + (System.currentTimeMillis() - start) + " ms");
@@ -175,6 +198,42 @@ public class SearchRepository {
     }
   }
 
+  private @NonNull List<MessageResult> queryMessagesByAuthor(@NonNull SearchFilter filter) {
+    List<MessageResult> results;
+    try (Cursor cursor = searchDatabase.queryMessagesFromAuthor(filter)) {
+      results = readToList(cursor, new MessageModelBuilder());
+    }
+    return results.isEmpty() ? results : styleMessageResults(results, Collections.emptyList());
+  }
+
+  private @NonNull SearchFilter resolveAuthor(@NonNull SearchFilter filter) {
+    if (filter.getAuthor() != null || TextUtils.isEmpty(filter.getAuthorName())) {
+      return filter;
+    }
+    RecipientId author = findAuthor(filter.getAuthorName());
+    return author == null ? filter : filter.withAuthor(author);
+  }
+
+  private static boolean wantsAuthor(@NonNull SearchFilter filter) {
+    return filter.getAuthor() != null || !TextUtils.isEmpty(filter.getAuthorName());
+  }
+
+  private @Nullable RecipientId findAuthor(@NonNull String token) {
+    java.util.Optional<RecipientId> byUsername = recipientTable.getByUsername(token);
+    if (byUsername.isPresent()) {
+      return byUsername.get();
+    }
+
+    for (Recipient recipient : recipientTable.queryRecipientsForMentions(token)) {
+      boolean nameMatches = recipient.getDisplayName(context).equalsIgnoreCase(token);
+      boolean userMatches = recipient.getUsername().isPresent() && recipient.getUsername().get().equalsIgnoreCase(token);
+      if (nameMatches || userMatches) {
+        return recipient.getId();
+      }
+    }
+    return null;
+  }
+
   private @NonNull List<MessageResult> queryMessages(@NonNull String query, @NonNull SearchFilter filter) {
     if (Util.isEmpty(query)) {
       return Collections.emptyList();
@@ -189,8 +248,10 @@ public class SearchRepository {
       return results;
     }
 
-    List<String> snippetQueries = tokenizeQuery(query);
+    return styleMessageResults(results, tokenizeQuery(query));
+  }
 
+  private @NonNull List<MessageResult> styleMessageResults(@NonNull List<MessageResult> results, @NonNull List<String> snippetQueries) {
     List<Long> messageIds = new LinkedList<>();
     for (MessageResult result : results) {
       if (result.isMms()) {
@@ -414,6 +475,12 @@ public class SearchRepository {
         continue;
       }
       if (filter.getAuthor() != null && !mention.getMessageRecipient().getId().equals(filter.getAuthor())) {
+        continue;
+      }
+      if (filter.getThreadKind() == SearchFilter.ThreadKind.DIRECT && mention.getConversationRecipient().isGroup()) {
+        continue;
+      }
+      if (filter.getThreadKind() == SearchFilter.ThreadKind.GROUP && !mention.getConversationRecipient().isGroup()) {
         continue;
       }
       filtered.add(mention);

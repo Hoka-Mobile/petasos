@@ -157,29 +157,89 @@ class SearchTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
 
     val extraConditions = StringBuilder()
     val args = mutableListOf<String>(fullTextSearchQuery)
-
-    if (filter.startDate != null) {
-      extraConditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} >= ?")
-      args.add(filter.startDate.toString())
-    }
-
-    if (filter.endDate != null) {
-      extraConditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} <= ?")
-      args.add(filter.endDate.toString())
-    }
-
-    if (filter.author != null) {
-      extraConditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} = ?")
-      args.add(filter.author.serialize())
-    }
+    appendMessageWindow(extraConditions, args, filter)
 
     @Language("sql")
-    val filteredQuery = MESSAGES_QUERY.replace(
-      "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL",
-      "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL$extraConditions"
+    val filteredQuery = applyThreadKind(
+      MESSAGES_QUERY.replace(
+        "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL",
+        "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL$extraConditions"
+      ),
+      filter.threadKind
     )
 
     return readableDatabase.rawQuery(filteredQuery, args.toTypedArray())
+  }
+
+  /** Messages from one person, still inside the encrypted database, with no FTS MATCH. */
+  fun queryMessagesFromAuthor(filter: org.thoughtcrime.securesms.search.SearchFilter): Cursor? {
+    val author = filter.author ?: return null
+    val conditions = StringBuilder()
+    val args = mutableListOf<String>()
+    conditions.append("${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} = ?")
+    args.add(author.serialize())
+    conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.TYPE} & ${MessageTypes.GROUP_V2_BIT} = 0")
+    conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.TYPE} & ${MessageTypes.SPECIAL_TYPE_PAYMENTS_NOTIFICATION} = 0")
+    conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.SCHEDULED_DATE} < 0")
+    conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL")
+    appendMessageWindow(conditions, args, filter)
+    val kindPredicate = threadKindPredicate(filter.threadKind)
+
+    @Language("sql")
+    val sql = """
+      SELECT
+        ${ThreadTable.TABLE_NAME}.${ThreadTable.RECIPIENT_ID} AS $CONVERSATION_RECIPIENT,
+        ${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} AS $MESSAGE_RECIPIENT,
+        ${MessageTable.TABLE_NAME}.${MessageTable.BODY},
+        ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED},
+        ${MessageTable.TABLE_NAME}.${MessageTable.THREAD_ID},
+        ${MessageTable.TABLE_NAME}.${MessageTable.ID} AS $MESSAGE_ID,
+        1 AS $IS_MMS
+      FROM ${MessageTable.TABLE_NAME}
+        INNER JOIN ${ThreadTable.TABLE_NAME} ON ${MessageTable.TABLE_NAME}.${MessageTable.THREAD_ID} = ${ThreadTable.TABLE_NAME}.${ThreadTable.ID}
+        INNER JOIN ${RecipientTable.TABLE_NAME} ON ${ThreadTable.TABLE_NAME}.${ThreadTable.RECIPIENT_ID} = ${RecipientTable.TABLE_NAME}.${RecipientTable.ID}
+      WHERE $conditions$kindPredicate
+      ORDER BY ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} DESC
+      LIMIT 500
+    """
+    return readableDatabase.rawQuery(sql, args.toTypedArray())
+  }
+
+  private fun appendMessageWindow(conditions: StringBuilder, args: MutableList<String>, filter: org.thoughtcrime.securesms.search.SearchFilter) {
+    if (filter.startDate != null) {
+      conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} >= ?")
+      args.add(filter.startDate.toString())
+    }
+    if (filter.endDate != null) {
+      conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} <= ?")
+      args.add(filter.endDate.toString())
+    }
+    if (filter.author != null && !conditions.contains(MessageTable.FROM_RECIPIENT_ID)) {
+      conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} = ?")
+      args.add(filter.author.serialize())
+    }
+  }
+
+  private fun applyThreadKind(sql: String, kind: org.thoughtcrime.securesms.search.SearchFilter.ThreadKind): String {
+    if (kind == org.thoughtcrime.securesms.search.SearchFilter.ThreadKind.ANY) {
+      return sql
+    }
+    val threadJoin = "INNER JOIN ${ThreadTable.TABLE_NAME} ON $FTS_TABLE_NAME.$THREAD_ID = ${ThreadTable.TABLE_NAME}.${ThreadTable.ID}"
+    val withRecipient = "$threadJoin INNER JOIN ${RecipientTable.TABLE_NAME} ON ${ThreadTable.TABLE_NAME}.${ThreadTable.RECIPIENT_ID} = ${RecipientTable.TABLE_NAME}.${RecipientTable.ID}"
+    return sql.replace(threadJoin, withRecipient).replace(
+      "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL",
+      "${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL${threadKindPredicate(kind)}"
+    )
+  }
+
+  private fun threadKindPredicate(kind: org.thoughtcrime.securesms.search.SearchFilter.ThreadKind): String {
+    return when (kind) {
+      org.thoughtcrime.securesms.search.SearchFilter.ThreadKind.GROUP ->
+        " AND ${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} IS NOT NULL"
+      org.thoughtcrime.securesms.search.SearchFilter.ThreadKind.DIRECT ->
+        " AND ${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} IS NULL"
+      org.thoughtcrime.securesms.search.SearchFilter.ThreadKind.ANY -> ""
+    }
   }
 
   fun queryMessages(query: String, threadId: Long): Cursor? {

@@ -56,6 +56,12 @@ object InboxChrome {
     return tab == InboxBrowseTab.DIRECT || tab == InboxBrowseTab.GROUPS
   }
 
+  /** Toolbar search uses the stock results list, then Groups/DMs return when search closes. */
+  fun showsBrowseOverlay(style: InboxStyle, tab: InboxBrowseTab, searchOpen: Boolean): Boolean {
+    if (searchOpen) return false
+    return showsBrowseOverlay(style, tab)
+  }
+
   fun tabAfterLaunch(
     style: InboxStyle,
     savedTab: InboxBrowseTab,

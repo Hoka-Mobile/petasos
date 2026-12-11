@@ -330,4 +330,5 @@
     <string name="OfflineMaps__failed">Offline map download failed. Check Wi‑Fi and try again.</string>
     <string name="OfflineMaps__incomplete">Download incomplete (%1$d tiles saved). Tap Download to resume.</string>
     <string name="OfflineMaps__graphene_note">Built for GrapheneOS: no Google Maps SDK, encrypted tile storage, in-app OSM routing. Downloads run 6 tiles at once from community OSM mirrors.</string>
+    <string name="InboxSearch__last_24_hours">Last 24 hours</string>
 </resources>

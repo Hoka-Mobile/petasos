@@ -1193,6 +1193,14 @@ class MainActivity :
       toolbarViewModel.setSearchQuery(query)
     }
 
+    override fun onLimitMessageSearchToDay(limit: Boolean) {
+      toolbarViewModel.setLimitMessageSearchToDay(limit)
+    }
+
+    override fun onMentionChosen(recipientId: Long, label: String) {
+      toolbarViewModel.chooseMention(recipientId, label)
+    }
+
     override fun onSearchFilterClick() {
       supportFragmentManager.fragments.forEach { fragment ->
         if (fragment is ConversationListFragment) {

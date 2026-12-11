@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,8 +32,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,6 +118,12 @@ interface MainToolbarCallback {
   fun onCloseActionModeClick()
   fun onSearchQueryUpdated(query: String)
   fun onSearchFilterClick()
+
+  /** Limits message search to the last day. On by default. */
+  fun onLimitMessageSearchToDay(limit: Boolean) = Unit
+
+  /** Fills the search field with @label from the group mention dropdown. */
+  fun onMentionChosen(recipientId: Long, label: String) = Unit
   fun onStarredMessagesClick()
   fun onNotificationProfileTooltipDismissed()
 
@@ -173,6 +182,12 @@ enum class MainToolbarMode(val crossFadeKey: CrossFadeKey) {
     get() = if (this == SEARCH) 24.dp else 0.dp
 }
 
+data class MentionSuggestion(
+  val recipientId: Long,
+  val label: String,
+  val detail: String?
+)
+
 data class MainToolbarState(
   val toolbarColor: Color? = null,
   val self: Recipient = Recipient.UNKNOWN,
@@ -189,6 +204,10 @@ data class MainToolbarState(
   val proxyState: ProxyState = ProxyState.NONE,
   @StringRes val searchHint: Int = R.string.SearchToolbar_search,
   val searchQuery: String = "",
+  val limitMessageSearchToDay: Boolean = true,
+  val mentionSuggestions: List<MentionSuggestion> = emptyList(),
+  val mentionRecipientId: Long? = null,
+  val mentionLabel: String? = null,
   val hasActiveSearchFilter: Boolean = false,
   val actionModeCount: Int = 0,
   val statusLine: StatusLine = StatusLine.None,
@@ -276,6 +295,11 @@ private fun SearchToolbar(
 ) {
   val focusRequester = remember { FocusRequester() }
 
+  Column(
+    modifier = modifier
+      .background(color = state.toolbarColor ?: MaterialTheme.colorScheme.surface)
+      .fillMaxWidth()
+  ) {
   CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     TextFields.TextField(
       value = state.searchQuery,
@@ -343,13 +367,41 @@ private fun SearchToolbar(
       placeholder = {
         Text(text = stringResource(state.searchHint))
       },
-      modifier = modifier
-        .background(color = state.toolbarColor ?: MaterialTheme.colorScheme.surface)
+      modifier = Modifier
         .height(dimensionResource(R.dimen.signal_m3_toolbar_height))
         .padding(horizontal = 16.dp, vertical = 10.dp)
         .fillMaxWidth()
         .focusRequester(focusRequester)
     )
+  }
+
+    if (state.destination == MainListRoute.Chats) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 8.dp, end = 16.dp)
+      ) {
+        Checkbox(
+          checked = state.limitMessageSearchToDay,
+          onCheckedChange = callback::onLimitMessageSearchToDay
+        )
+        Text(text = stringResource(R.string.InboxSearch__last_24_hours))
+      }
+    }
+
+    state.mentionSuggestions.forEach { suggestion ->
+      TextButton(
+        onClick = { callback.onMentionChosen(suggestion.recipientId, suggestion.label) },
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Text(
+          text = if (suggestion.detail.isNullOrBlank()) {
+            "@${suggestion.label}"
+          } else {
+            "@${suggestion.label} · ${suggestion.detail}"
+          }
+        )
+      }
+    }
   }
 
   LaunchedEffect(state.mode) {
