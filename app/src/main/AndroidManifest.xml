@@ -656,6 +656,12 @@
             android:theme="@style/Theme.Signal.DayNight.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".quicksends.QuickSendListPopupActivity"
+            android:configChanges="touchscreen|keyboard|keyboardHidden|orientation|screenLayout|screenSize"
+            android:exported="false"
+            android:theme="@style/Theme.Signal.QuickSendPopup"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".quicksends.QuickSendPickerActivity"
             android:configChanges="touchscreen|keyboard|keyboardHidden|orientation|screenLayout|screenSize"
             android:exported="false"

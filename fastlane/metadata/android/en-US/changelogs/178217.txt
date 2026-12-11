@@ -1,0 +1,2 @@
+- Quick lists are a tab beside DMs and Groups. A list opens as a group chat showing only what you sent there.
+- Sending from that chat still reaches every chat on the list, text and images together, after the count warning.

@@ -9,6 +9,9 @@ import android.content.ContentValues
 import org.intellij.lang.annotations.Language
 import org.signal.core.database.withinTransaction
 import org.signal.core.models.recipients.RecipientId
+import org.thoughtcrime.securesms.groups.GroupId
+import org.thoughtcrime.securesms.recipients.Recipient
+import java.security.SecureRandom
 
 /**
  * PETASOS: quick-send lists and saved message templates. Rows stay in the encrypted database.
@@ -33,6 +36,7 @@ class QuickSendTable(context: android.content.Context, databaseHelper: SignalDat
   companion object {
     const val LIST_TABLE = "quick_send_list"
     const val MEMBER_TABLE = "quick_send_member"
+    const val CHAT_TABLE = "quick_send_chat"
     const val TEMPLATE_TABLE = "my_message"
     const val MEDIA_TABLE = "my_message_media"
     const val ID = "_id"
@@ -84,9 +88,25 @@ class QuickSendTable(context: android.content.Context, databaseHelper: SignalDat
           $MEDIA_BYTES BLOB NOT NULL
         )
       """,
-      "CREATE INDEX IF NOT EXISTS my_message_media_template_index ON $MEDIA_TABLE ($MEDIA_TEMPLATE_ID)"
+      "CREATE INDEX IF NOT EXISTS my_message_media_template_index ON $MEDIA_TABLE ($MEDIA_TEMPLATE_ID)",
+      """
+        CREATE TABLE IF NOT EXISTS $CHAT_TABLE (
+          $LIST_ID INTEGER PRIMARY KEY,
+          $RECIPIENT_ID INTEGER NOT NULL
+        )
+      """
     )
   }
+
+  data class QuickListChat(
+    val listId: Long,
+    val name: String,
+    val chatCount: Int,
+    val recipientId: RecipientId,
+    val threadId: Long,
+    val snippet: String,
+    val date: Long
+  )
 
   fun lists(): List<ListSummary> {
     val summaries = mutableListOf<ListSummary>()
@@ -162,7 +182,102 @@ class QuickSendTable(context: android.content.Context, databaseHelper: SignalDat
   fun deleteList(listId: Long) {
     writableDatabase.withinTransaction { db ->
       db.execSQL("DELETE FROM $MEMBER_TABLE WHERE $LIST_ID = ?", arrayOf(listId.toString()))
+      db.execSQL("DELETE FROM $CHAT_TABLE WHERE $LIST_ID = ?", arrayOf(listId.toString()))
       db.execSQL("DELETE FROM $LIST_TABLE WHERE $ID = ?", arrayOf(listId.toString()))
+    }
+  }
+
+  fun listIdForRecipient(recipientId: RecipientId): Long? {
+    readableDatabase.rawQuery(
+      "SELECT $LIST_ID FROM $CHAT_TABLE WHERE $RECIPIENT_ID = ?",
+      arrayOf(recipientId.toLong().toString())
+    ).use { cursor ->
+      return if (cursor.moveToFirst()) cursor.getLong(0) else null
+    }
+  }
+
+  fun quickListRecipientIds(): Set<RecipientId> {
+    val ids = mutableSetOf<RecipientId>()
+    readableDatabase.rawQuery("SELECT $RECIPIENT_ID FROM $CHAT_TABLE", null).use { cursor ->
+      while (cursor.moveToNext()) {
+        ids += RecipientId.from(cursor.getLong(0))
+      }
+    }
+    return ids
+  }
+
+  /**
+   * Gives the list a local group chat so it can open in the normal conversation screen.
+   * The group has no other members; list sends are fanned out separately.
+   */
+  fun ensureChat(listId: Long, name: String): RecipientId {
+    val existing = chatRecipientId(listId)
+    if (existing != null) {
+      val recipient = Recipient.resolved(existing)
+      if (recipient.isGroup) {
+        SignalDatabase.groups.updateTitle(recipient.requireGroupId(), name)
+        Recipient.live(existing).refresh()
+      }
+      return existing
+    }
+    val groupId = GroupId.createMms(SecureRandom())
+    SignalDatabase.groups.create(groupId, name, listOf(Recipient.self().id))
+    val recipientId = SignalDatabase.recipients.getOrInsertFromGroupId(groupId)
+    writableDatabase.insert(
+      CHAT_TABLE,
+      android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+      ContentValues().apply {
+        put(LIST_ID, listId)
+        put(RECIPIENT_ID, recipientId.toLong())
+      }
+    )
+    return recipientId
+  }
+
+  fun inboxChats(): List<QuickListChat> {
+    return lists().map { summary ->
+      val recipientId = ensureChat(summary.id, summary.name)
+      val recipient = Recipient.resolved(recipientId)
+      val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
+    SignalDatabase.threads.archiveConversation(threadId)
+      val snippet = lastSnippet(threadId)
+      QuickListChat(
+        listId = summary.id,
+        name = summary.name,
+        chatCount = summary.chatCount,
+        recipientId = recipientId,
+        threadId = threadId,
+        snippet = snippet.first,
+        date = snippet.second
+      )
+    }
+  }
+
+  private fun chatRecipientId(listId: Long): RecipientId? {
+    readableDatabase.rawQuery(
+      "SELECT $RECIPIENT_ID FROM $CHAT_TABLE WHERE $LIST_ID = ?",
+      arrayOf(listId.toString())
+    ).use { cursor ->
+      return if (cursor.moveToFirst()) RecipientId.from(cursor.getLong(0)) else null
+    }
+  }
+
+  private fun lastSnippet(threadId: Long): Pair<String, Long> {
+    readableDatabase.rawQuery(
+      """
+        SELECT ${MessageTable.BODY}, ${MessageTable.DATE_SENT}
+        FROM ${MessageTable.TABLE_NAME}
+        WHERE ${MessageTable.THREAD_ID} = ?
+        ORDER BY ${MessageTable.DATE_SENT} DESC
+        LIMIT 1
+      """.trimIndent(),
+      arrayOf(threadId.toString())
+    ).use { cursor ->
+      return if (cursor.moveToFirst()) {
+        (cursor.getString(0) ?: "") to cursor.getLong(1)
+      } else {
+        "" to 0L
+      }
     }
   }
 
@@ -257,32 +372,45 @@ class QuickSendTable(context: android.content.Context, databaseHelper: SignalDat
   }
 
   fun template(id: Long): Template? {
-    readableDatabase.rawQuery(
+    val row = readableDatabase.rawQuery(
       "SELECT $ID, $BODY, $BODY_RANGES, $IMAGE, $UPDATED_AT FROM $TEMPLATE_TABLE WHERE $ID = ?",
       arrayOf(id.toString())
     ).use { cursor ->
       if (!cursor.moveToFirst()) {
         return null
       }
-      val templateId = cursor.getLong(0)
-      val stored = mediaFor(templateId)
-      val legacy = cursor.getBlob(3)
-      val media = if (stored.isNotEmpty()) {
-        stored
-      } else if (legacy != null) {
-        listOf(MediaPart("image/jpeg", legacy))
-      } else {
-        emptyList()
-      }
-      return Template(
-        id = templateId,
+      TemplateRow(
+        id = cursor.getLong(0),
         body = cursor.getString(1) ?: "",
         bodyRanges = cursor.getBlob(2),
-        media = media,
+        legacyImage = cursor.getBlob(3),
         updatedAt = cursor.getLong(4)
       )
     }
+    val stored = mediaFor(row.id)
+    val media = if (stored.isNotEmpty()) {
+      stored
+    } else if (row.legacyImage != null) {
+      listOf(MediaPart("image/jpeg", row.legacyImage))
+    } else {
+      emptyList()
+    }
+    return Template(
+      id = row.id,
+      body = row.body,
+      bodyRanges = row.bodyRanges,
+      media = media,
+      updatedAt = row.updatedAt
+    )
   }
+
+  private data class TemplateRow(
+    val id: Long,
+    val body: String,
+    val bodyRanges: ByteArray?,
+    val legacyImage: ByteArray?,
+    val updatedAt: Long
+  )
 
   private fun mediaFor(templateId: Long): List<MediaPart> {
     val parts = mutableListOf<MediaPart>()

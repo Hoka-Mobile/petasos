@@ -13,14 +13,16 @@ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFold
 enum class InboxBrowseTab {
   GROUPS,
   DIRECT,
-  ALL;
+  ALL,
+  QUICK;
 
-  /** The thread set this tab browses, or null for the stock All list. */
+  /** The thread set this tab browses, or null for the stock All list and quick lists. */
   val kind: InboxKind?
     get() = when (this) {
       GROUPS -> InboxKind.GROUPS
       DIRECT -> InboxKind.DIRECT
       ALL -> null
+      QUICK -> null
     }
 
   /**

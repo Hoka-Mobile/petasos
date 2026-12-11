@@ -90,6 +90,7 @@ object InboxSearch {
     return when (tab) {
       InboxBrowseTab.DIRECT -> Surface.DIRECT
       InboxBrowseTab.GROUPS -> Surface.GROUPS
+      InboxBrowseTab.QUICK -> Surface.ALL
       InboxBrowseTab.ALL -> Surface.ALL
     }
   }

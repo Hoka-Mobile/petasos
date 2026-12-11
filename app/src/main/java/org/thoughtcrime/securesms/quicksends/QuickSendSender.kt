@@ -40,7 +40,15 @@ internal object QuickSendSender {
     } else {
       emptyList()
     }
-    return Payload(record.body ?: "", record.messageRanges, media)
+    val caption = if (record is MmsMessageRecord) {
+      record.slideDeck.slides.firstNotNullOfOrNull { slide ->
+        slide.caption.orElse(null)?.takeIf { it.isNotBlank() }
+      }
+    } else {
+      null
+    }
+    val body = record.body?.takeIf { it.isNotBlank() } ?: caption.orEmpty()
+    return Payload(body, record.messageRanges, media)
   }
 
   fun payloadFromTemplate(body: String, bodyRanges: ByteArray?, media: List<QuickSendTable.MediaPart>): Payload {
@@ -53,6 +61,31 @@ internal object QuickSendSender {
       }
     }
     return Payload(body, ranges, media)
+  }
+
+  fun payloadFromCompose(context: Context, body: String, ranges: BodyRangeList?, deck: SlideDeck?): Payload {
+    val media = mutableListOf<QuickSendTable.MediaPart>()
+    deck?.slides?.forEach { slide ->
+      if (!slide.hasImage()) {
+        return@forEach
+      }
+      val uri = slide.uri ?: return@forEach
+      val bytes = readBytes(context, uri) ?: return@forEach
+      val type = slide.contentType?.takeIf { it.isNotBlank() } ?: MediaUtil.IMAGE_JPEG
+      media += QuickSendTable.MediaPart(type, bytes)
+    }
+    return Payload(body, ranges, media)
+  }
+
+  /**
+   * Writes the same text and images into the quick-list chat without sending them on the network.
+   */
+  fun keepInListChat(context: Context, recipient: Recipient, threadId: Long, payload: Payload) {
+    val message = outgoing(context, recipient, payload, 0L, System.currentTimeMillis())
+    val messageId = SignalDatabase.messages.insertMessageOutbox(message, threadId, false, null).messageId
+    SignalDatabase.messages.markAsSent(messageId)
+    SignalDatabase.threads.update(threadId, false)
+    SignalDatabase.threads.archiveConversation(threadId)
   }
 
   fun encodeRanges(ranges: BodyRangeList?): ByteArray? {
@@ -77,11 +110,11 @@ internal object QuickSendSender {
       QuickSendIdentityApproval.approve(chats.map { it.id })
     }
     var sent = 0
-    for (recipient in chats) {
+    chats.forEachIndexed { index, recipient ->
       try {
         val expiresIn = TimeUnit.SECONDS.toMillis(recipient.expiresInSeconds.toLong())
         val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
-        val message = outgoing(context, recipient, payload, expiresIn)
+        val message = outgoing(context, recipient, payload, expiresIn, System.currentTimeMillis() + index)
         MessageSender.send(context, message, threadId, MessageSender.SendType.SIGNAL, null, null)
         sent += 1
       } catch (e: Exception) {
@@ -91,31 +124,37 @@ internal object QuickSendSender {
     return sent
   }
 
-  private fun outgoing(context: Context, recipient: Recipient, payload: Payload, expiresIn: Long): OutgoingMessage {
+  /**
+   * One outgoing record: the text and every image travel together, the same way a chat send does.
+   */
+  private fun outgoing(context: Context, recipient: Recipient, payload: Payload, expiresIn: Long, sentTimeMillis: Long): OutgoingMessage {
     if (payload.media.isEmpty()) {
       return OutgoingMessage.text(
         threadRecipient = recipient,
         body = payload.body,
         expiresIn = expiresIn,
+        sentTimeMillis = sentTimeMillis,
         bodyRanges = payload.bodyRanges
       )
     }
     val deck = SlideDeck()
     payload.media.forEach { part ->
       val type = part.contentType.ifBlank { MediaUtil.IMAGE_JPEG }
+      val bytes = part.bytes.copyOf()
       val uri = AppDependencies.blobs
-        .forData(part.bytes)
+        .forData(bytes)
         .withMimeType(type)
-        .createForSingleSessionInMemory()
-      deck.addSlide(ImageSlide(context, uri, type, part.bytes.size.toLong(), 0, 0, false, null, null))
+        .createForSingleSessionOnDisk(context)
+      deck.addSlide(ImageSlide(context, uri, type, bytes.size.toLong(), 0, 0, false, null, null))
     }
     return OutgoingMessage(
-      recipient = recipient,
-      slideDeck = deck,
-      body = payload.body,
-      timestamp = System.currentTimeMillis(),
+      threadRecipient = recipient,
+      sentTimeMillis = sentTimeMillis,
+      body = OutgoingMessage.buildMessage(deck, payload.body),
+      attachments = deck.asAttachments(),
       expiresIn = expiresIn,
       isSecure = true,
+      isUrgent = true,
       bodyRanges = payload.bodyRanges
     )
   }

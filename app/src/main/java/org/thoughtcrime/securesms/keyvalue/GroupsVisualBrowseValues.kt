@@ -24,6 +24,7 @@ class GroupsVisualBrowseValues(store: KeyValueStore) : SignalStoreValues(store) 
     const val TAB_GROUPS = 0
     const val TAB_DIRECT = 1
     const val TAB_ALL = 2
+    const val TAB_QUICK = 3
   }
 
   public override fun onFirstEverAppLaunch() = Unit
@@ -52,12 +53,14 @@ class GroupsVisualBrowseValues(store: KeyValueStore) : SignalStoreValues(store) 
     get() = when (inboxTabOrdinal) {
       TAB_GROUPS -> InboxBrowseTab.GROUPS
       TAB_DIRECT -> InboxBrowseTab.DIRECT
+      TAB_QUICK -> InboxBrowseTab.QUICK
       else -> InboxBrowseTab.ALL
     }
     set(value) {
       inboxTabOrdinal = when (value) {
         InboxBrowseTab.GROUPS -> TAB_GROUPS
         InboxBrowseTab.DIRECT -> TAB_DIRECT
+        InboxBrowseTab.QUICK -> TAB_QUICK
         InboxBrowseTab.ALL -> TAB_ALL
       }
     }

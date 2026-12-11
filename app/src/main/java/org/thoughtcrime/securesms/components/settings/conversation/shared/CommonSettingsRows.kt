@@ -68,7 +68,6 @@ fun QuickSendListRow(
 ) {
   Rows.TextRow(
     text = stringResource(R.string.QuickSend__add_to_list),
-    label = stringResource(R.string.QuickSend__add_to_list_summary),
     icon = painterResource(R.drawable.symbol_folder_add),
     onClick = onClick,
     modifier = modifier

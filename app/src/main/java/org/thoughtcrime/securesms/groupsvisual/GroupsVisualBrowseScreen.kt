@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import android.view.View
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,8 +93,14 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.glide.compose.GlideImage
 import org.signal.glide.compose.GlideImageScaleType
 import org.signal.glide.decryptableuri.DecryptableUri
+import android.app.Activity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.thoughtcrime.securesms.MainNavigator
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.ThreadTable
+import org.thoughtcrime.securesms.quicksends.QuickSendListsActivity
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
@@ -117,6 +125,7 @@ private const val LOAD_MORE_THRESHOLD = 12
 object GroupsVisualBrowseTestTags {
   const val TAB_GROUPS = "inbox-tab-groups"
   const val TAB_DIRECT = "inbox-tab-direct"
+  const val TAB_QUICK = "inbox-tab-quick"
   const val GRID = "groups-visual-grid"
   const val DIRECT_LIST = "direct-messages-list"
   const val UNREAD_BANNER = "inbox-unread-banner"
@@ -143,11 +152,16 @@ fun GroupsVisualBrowseChrome(
   Row(
     modifier = modifier
       .fillMaxWidth()
-      .horizontalScroll(rememberScrollState())
       .padding(horizontal = 16.dp, vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
+    Row(
+      modifier = Modifier
+        .weight(1f)
+        .horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
     chips.forEach { chip ->
       val selected = InboxChrome.isChipSelected(
         chip,
@@ -201,6 +215,16 @@ fun GroupsVisualBrowseChrome(
             }
         )
       }
+    }
+    }
+    if (state.style == InboxStyle.VISUAL) {
+      Spacer(modifier = Modifier.width(24.dp))
+      FilterChip(
+        selected = state.tab == InboxBrowseTab.QUICK,
+        onClick = { viewModel.setTab(InboxBrowseTab.QUICK) },
+        label = { Text(stringResource(R.string.QuickSend__quick_lists)) },
+        modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_QUICK)
+      )
     }
   }
 }
@@ -929,6 +953,112 @@ private fun DecryptableMedia(media: CoverMedia, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun QuickListsTab() {
+  val context = LocalContext.current
+  val activity = LocalActivity.current
+  var tick by remember { mutableIntStateOf(0) }
+  var rows by remember { mutableStateOf(emptyList<org.thoughtcrime.securesms.database.QuickSendTable.QuickListChat>()) }
+  LifecycleStartEffect(Unit) {
+    tick += 1
+    onStopOrDispose { }
+  }
+  LaunchedEffect(tick) {
+    rows = withContext(Dispatchers.IO) { SignalDatabase.quickSends.inboxChats() }
+  }
+
+  if (rows.isEmpty()) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(24.dp),
+      verticalArrangement = Arrangement.Center,
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Text(
+        text = stringResource(R.string.QuickSend__lists_empty),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge
+      )
+      TextButton(onClick = { context.startActivity(QuickSendListsActivity.intent(context)) }) {
+        Text(stringResource(R.string.QuickSend__new_list))
+      }
+    }
+    return
+  }
+
+  LazyColumn(
+    contentPadding = PaddingValues(vertical = 8.dp),
+    modifier = Modifier.fillMaxSize()
+  ) {
+    items(rows, key = { it.listId }) { row ->
+      QuickListRow(
+        row = row,
+        relativeTime = if (row.date > 0L) {
+          DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
+        } else {
+          ""
+        },
+        onClick = {
+          val host = activity as? Activity ?: return@QuickListRow
+          MainNavigator.get(host).goToConversation(
+            row.recipientId,
+            row.threadId,
+            ThreadTable.DistributionTypes.DEFAULT,
+            -1
+          )
+        }
+      )
+    }
+  }
+}
+
+@Composable
+private fun QuickListRow(
+  row: org.thoughtcrime.securesms.database.QuickSendTable.QuickListChat,
+  relativeTime: String,
+  onClick: () -> Unit
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onClick)
+      .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    AvatarImage(
+      recipientId = row.recipientId,
+      modifier = Modifier.size(56.dp).clip(CircleShape)
+    )
+    Spacer(modifier = Modifier.width(16.dp))
+    Column(modifier = Modifier.weight(1f)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          text = row.name,
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        if (relativeTime.isNotEmpty()) {
+          Text(
+            text = relativeTime,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+      }
+      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = row.snippet.ifBlank { stringResource(R.string.QuickSend__chat_count, row.chatCount) },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+  }
+}
+
+@Composable
 fun ChatsListWithGroupsMode(
   viewModel: GroupsVisualBrowseViewModel,
   onOpenGroup: (GroupBrowseCard) -> Unit,
@@ -1011,6 +1141,7 @@ fun ChatsListWithGroupsMode(
               onPullUnread = { viewModel.setUnreadOnly(true) },
               onClearUnread = { viewModel.clearUnreadFilter() }
             )
+            InboxBrowseTab.QUICK -> QuickListsTab()
             InboxBrowseTab.DIRECT -> DirectMessagesList(
               state = state,
               onLoadMore = viewModel::loadMore,

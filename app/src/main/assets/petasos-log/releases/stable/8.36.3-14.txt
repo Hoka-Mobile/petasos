@@ -1,0 +1,10 @@
+version: 8.36.3-14
+date: 2026-12-12
+tag: v8.36.3-14
+highlights: stable-8.36.3-14
+
+topic: quick send
+A saved message sent to a list is one message, with its text and images, for every chat on the list. The list picker is a compact popup. Edits wait for Save.
+
+topic: settings
+Quick send list rows match the other settings rows.

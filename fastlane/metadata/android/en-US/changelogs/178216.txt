@@ -1,0 +1,2 @@
+- A saved message sent to a list goes out as one message, text and images together, to every chat on the list.
+- The list picker is a compact popup. List edits stay hidden until Edit, then Save confirms them.

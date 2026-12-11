@@ -669,6 +669,14 @@ class GroupTable(context: Context?, databaseHelper: SignalDatabase?) :
     return create(groupId, title, members, avatar, null, null, null, null)
   }
 
+  fun updateTitle(groupId: GroupId, title: String) {
+    writableDatabase
+      .update(TABLE_NAME)
+      .values(contentValuesOf(TITLE to title))
+      .where("$GROUP_ID = ?", groupId.toString())
+      .run()
+  }
+
   @CheckResult
   fun create(groupId: GroupId.Mms, title: String?, members: Collection<RecipientId>): Boolean {
     return create(groupId, if (title.isNullOrEmpty()) null else title, members, null, null, null, null, null)

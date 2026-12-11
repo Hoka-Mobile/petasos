@@ -53,7 +53,7 @@ object InboxChrome {
 
   fun showsBrowseOverlay(style: InboxStyle, tab: InboxBrowseTab): Boolean {
     if (style == InboxStyle.FOLDER_LIST) return false
-    return tab == InboxBrowseTab.DIRECT || tab == InboxBrowseTab.GROUPS
+    return tab == InboxBrowseTab.DIRECT || tab == InboxBrowseTab.GROUPS || tab == InboxBrowseTab.QUICK
   }
 
   /** Toolbar search uses the stock results list, then Groups/DMs return when search closes. */
@@ -75,12 +75,17 @@ object InboxChrome {
     return when (savedTab) {
       InboxBrowseTab.GROUPS -> InboxBrowseTab.GROUPS
       InboxBrowseTab.DIRECT -> InboxBrowseTab.DIRECT
+      InboxBrowseTab.QUICK -> InboxBrowseTab.QUICK
       InboxBrowseTab.ALL -> InboxBrowseTab.DIRECT
     }
   }
 
   fun visualTabAfterLeavingFolderList(savedVisualTab: InboxBrowseTab): InboxBrowseTab {
-    return if (savedVisualTab == InboxBrowseTab.GROUPS) InboxBrowseTab.GROUPS else InboxBrowseTab.DIRECT
+    return when (savedVisualTab) {
+      InboxBrowseTab.GROUPS -> InboxBrowseTab.GROUPS
+      InboxBrowseTab.QUICK -> InboxBrowseTab.QUICK
+      else -> InboxBrowseTab.DIRECT
+    }
   }
 
   fun visualTabIfFolderMissing(selectedFolderId: Long?, remainingCustomIds: Set<Long>): InboxBrowseTab {

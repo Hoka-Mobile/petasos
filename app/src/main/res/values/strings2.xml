@@ -341,6 +341,7 @@
     <string name="NotificationProfileDetails__group_keywords_hint">Words, separated by commas</string>
     <string name="NotificationProfileDetails__save">Save</string>
     <string name="QuickSend__lists_title">Quick send lists</string>
+    <string name="QuickSend__quick_lists">Quick lists</string>
     <string name="QuickSend__lists_empty">No lists yet. Create one, name it, and add group chats and direct chats.</string>
     <string name="QuickSend__new_list">New list</string>
     <string name="QuickSend__name_list">Name this list</string>
@@ -373,6 +374,12 @@
     <string name="QuickSend__search_lists">Search lists</string>
     <string name="QuickSend__save_message">Save message</string>
     <string name="QuickSend__saved">Saved to My messages</string>
+    <string name="QuickSend__saved_list">Saved</string>
+    <string name="QuickSend__members_view">Chats on this list.</string>
+    <string name="QuickSend__no_chats_on_list">No chats on this list yet. Tap Edit to add some.</string>
+    <string name="QuickSend__discard_changes">Discard these changes?</string>
+    <string name="QuickSend__discard">Discard</string>
+    <string name="QuickSend__done">Done</string>
     <string name="QuickSend__image_count">%1$d images</string>
     <string name="QuickSend__new_message">New message</string>
     <string name="QuickSend__edit">Edit</string>

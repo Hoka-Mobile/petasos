@@ -3063,6 +3063,12 @@ class ConversationFragment :
       return
     }
 
+    val quickListId = viewModel.recipientSnapshot?.let { SignalDatabase.quickSends.listIdForRecipient(it.id) }
+    if (quickListId != null) {
+      confirmQuickListSend(quickListId, body.toString(), bodyRanges, slideDeck, clearCompose)
+      return
+    }
+
     if (viewModel.identityRecordsState.hasRecentSafetyNumberChange() && !bypassPreSendSafetyNumberCheck) {
       Log.i(TAG, "Unable to send due to SNC")
       handleRecentSafetyNumberChange(viewModel.identityRecordsState.getRecentSafetyNumberChangeRecords())
@@ -3116,6 +3122,48 @@ class ConversationFragment :
           toast(R.string.ConversationActivity_error_sending_media)
         }
       )
+  }
+
+  private fun confirmQuickListSend(
+    listId: Long,
+    body: String,
+    bodyRanges: BodyRangeList?,
+    slideDeck: SlideDeck?,
+    clearCompose: Boolean
+  ) {
+    val count = SignalDatabase.quickSends.members(listId).count { id ->
+      QuickSendSender.isListChat(Recipient.resolved(id))
+    }
+    if (count == 0) {
+      toast(R.string.QuickSend__nothing_to_send)
+      return
+    }
+    MaterialAlertDialogBuilder(requireContext())
+      .setTitle(R.string.QuickSend__confirm_title)
+      .setMessage(getString(R.string.QuickSend__confirm_body, count))
+      .setNegativeButton(android.R.string.cancel, null)
+      .setPositiveButton(R.string.QuickSend__send) { _, _ ->
+        val recipient = viewModel.recipientSnapshot ?: return@setPositiveButton
+        val threadId = args.threadId
+        val appContext = requireContext().applicationContext
+        if (clearCompose) {
+          composeText.setText("")
+          attachmentManager.clear(Glide.with(this@ConversationFragment), false)
+          inputPanel.clearQuote()
+        }
+        viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.IO) {
+          val payload = QuickSendSender.payloadFromCompose(appContext, body, bodyRanges, slideDeck)
+          QuickSendSender.keepInListChat(appContext, recipient, threadId, payload)
+          val chatIds = SignalDatabase.quickSends.members(listId)
+          QuickSendSender.send(appContext, payload, chatIds, skipSafetyNumberPrompt = true)
+          withContext(Dispatchers.Main) {
+            if (isAdded) {
+              Toast.makeText(requireContext(), getString(R.string.QuickSend__sent_to_count, count), Toast.LENGTH_SHORT).show()
+            }
+          }
+        }
+      }
+      .show()
   }
 
   private fun onSendComplete() {

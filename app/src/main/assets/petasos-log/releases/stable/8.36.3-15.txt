@@ -1,0 +1,7 @@
+version: 8.36.3-15
+date: 2026-12-12
+tag: v8.36.3-15
+highlights: stable-8.36.3-15
+
+topic: quick lists
+Quick lists are a tab on the right of DMs and Groups. A list opens as a group chat. You only see what you sent there, and sending still reaches every chat on the list.

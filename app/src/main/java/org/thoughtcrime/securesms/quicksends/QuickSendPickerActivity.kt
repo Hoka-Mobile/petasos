@@ -150,17 +150,17 @@ class QuickSendPickerActivity : PassphraseRequiredActivity(), SafetyNumberBottom
   }
 
   companion object {
-    private const val EXTRA_MESSAGE_ID = "quick_send_message_id"
-    private const val EXTRA_TEMPLATE_ID = "quick_send_template_id"
+    internal const val EXTRA_MESSAGE_ID = "quick_send_message_id"
+    internal const val EXTRA_TEMPLATE_ID = "quick_send_template_id"
     private const val EXTRA_HAND_PICKED = "quick_send_hand_picked"
 
     fun forMessage(context: Context, messageId: Long): Intent {
-      return Intent(context, QuickSendPickerActivity::class.java)
+      return Intent(context, QuickSendListPopupActivity::class.java)
         .putExtra(EXTRA_MESSAGE_ID, messageId)
     }
 
     fun forTemplateLists(context: Context, templateId: Long): Intent {
-      return Intent(context, QuickSendPickerActivity::class.java)
+      return Intent(context, QuickSendListPopupActivity::class.java)
         .putExtra(EXTRA_TEMPLATE_ID, templateId)
     }
 

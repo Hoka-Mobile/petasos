@@ -31,6 +31,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,12 +41,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.signal.core.ui.compose.Rows
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.core.ui.compose.SignalIcons
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
@@ -113,16 +118,10 @@ private fun QuickSendListsScreen(onBack: () -> Unit) {
       } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
           items(lists, key = { it.id }) { list ->
-            ListItem(
-              headlineContent = { Text(list.name, color = MaterialTheme.colorScheme.onSurface) },
-              supportingContent = {
-                Text(
-                  stringResource(R.string.QuickSend__chat_count, list.chatCount),
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-              },
-              colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-              modifier = Modifier.clickable { openListId = list.id }
+            Rows.TextRow(
+              text = list.name,
+              label = stringResource(R.string.QuickSend__chat_count, list.chatCount),
+              onClick = { openListId = list.id }
             )
           }
         }
@@ -178,32 +177,71 @@ private fun ListMembersScreen(
   val context = LocalContext.current
   val table = SignalDatabase.quickSends
   val summary = remember(listId, generation) { table.lists().firstOrNull { it.id == listId } }
-  var selected by remember(listId, generation) { mutableStateOf(table.members(listId).toSet()) }
+  val savedMembers = remember(listId, generation) { table.members(listId).toSet() }
+  var selected by remember(listId, generation) { mutableStateOf(savedMembers) }
   var query by remember { mutableStateOf("") }
+  var editing by remember { mutableStateOf(false) }
   var renameOpen by remember { mutableStateOf(false) }
   var deleteOpen by remember { mutableStateOf(false) }
+  var discardOpen by remember { mutableStateOf(false) }
   var draftName by remember(summary?.name) { mutableStateOf(summary?.name.orEmpty()) }
+  val snackbar = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
   val chats = remember(listId, generation) {
     val known = (table.members(listId) + table.conversationChats()).distinct()
     known.map { Recipient.resolved(it) }.filter { QuickSendSender.isListChat(it) }
   }
-  val visible = chats.filter { it.getDisplayName(context).contains(query, ignoreCase = true) }
+  val shown = if (editing) {
+    chats.filter { it.getDisplayName(context).contains(query, ignoreCase = true) }
+  } else {
+    chats.filter { it.id in savedMembers }
+  }
+  val dirty = editing && (draftName.trim() != summary?.name.orEmpty() || selected != savedMembers)
   val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
 
-  BackHandler(onBack = onBack)
+  fun leave() {
+    when {
+      dirty -> discardOpen = true
+      editing -> editing = false
+      else -> onBack()
+    }
+  }
+
+  BackHandler(onBack = { leave() })
 
   Scaffold(
+    snackbarHost = { SnackbarHost(snackbar) },
     topBar = {
       TopAppBar(
-        title = { Text(summary?.name ?: stringResource(R.string.QuickSend__lists_title), color = MaterialTheme.colorScheme.onSurface, maxLines = 1) },
+        title = {
+          Text(
+            text = if (editing) draftName else summary?.name ?: stringResource(R.string.QuickSend__lists_title),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+          )
+        },
         navigationIcon = {
-          IconButton(onClick = onBack) {
+          IconButton(onClick = { leave() }) {
             Icon(imageVector = SignalIcons.ArrowStart.imageVector, contentDescription = stringResource(R.string.QuickSend__back))
           }
         },
         actions = {
-          TextButton(onClick = { renameOpen = true }) { Text(stringResource(R.string.QuickSend__rename)) }
-          TextButton(onClick = { deleteOpen = true }) { Text(stringResource(R.string.QuickSend__delete), color = MaterialTheme.colorScheme.error) }
+          if (editing) {
+            TextButton(onClick = { renameOpen = true }) { Text(stringResource(R.string.QuickSend__rename)) }
+            TextButton(onClick = { deleteOpen = true }) { Text(stringResource(R.string.QuickSend__delete), color = MaterialTheme.colorScheme.error) }
+            TextButton(
+              enabled = draftName.isNotBlank(),
+              onClick = {
+                table.renameList(listId, draftName.trim())
+                table.setMembers(listId, selected)
+                editing = false
+                onChanged()
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.QuickSend__saved_list)) }
+              }
+            ) { Text(stringResource(R.string.QuickSend__save)) }
+          } else {
+            TextButton(onClick = { editing = true }) { Text(stringResource(R.string.QuickSend__edit)) }
+          }
         }
       )
     }
@@ -211,22 +249,33 @@ private fun ListMembersScreen(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
       item {
         Text(
-          text = stringResource(R.string.QuickSend__members_help),
+          text = stringResource(if (editing) R.string.QuickSend__members_help else R.string.QuickSend__members_view),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
         )
       }
-      item {
-        OutlinedTextField(
-          value = query,
-          onValueChange = { query = it },
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-          singleLine = true,
-          shape = RoundedCornerShape(28.dp),
-          placeholder = { Text(stringResource(R.string.QuickSend__search_chats)) }
-        )
+      if (editing) {
+        item {
+          OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            placeholder = { Text(stringResource(R.string.QuickSend__search_chats)) }
+          )
+        }
       }
-      items(visible, key = { it.id.toLong() }) { recipient ->
+      if (shown.isEmpty()) {
+        item {
+          Text(
+            text = stringResource(R.string.QuickSend__no_chats_on_list),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
+          )
+        }
+      }
+      items(shown, key = { it.id.toLong() }) { recipient ->
         val checked = recipient.id in selected
         ListItem(
           headlineContent = { Text(recipient.getDisplayName(context), color = MaterialTheme.colorScheme.onSurface) },
@@ -239,13 +288,18 @@ private fun ListMembersScreen(
           leadingContent = {
             AvatarImage(recipient = recipient, modifier = Modifier.size(40.dp), contentDescription = null)
           },
-          trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+          trailingContent = if (editing) {
+            { Checkbox(checked = checked, onCheckedChange = null) }
+          } else {
+            null
+          },
           colors = colors,
-          modifier = Modifier.clickable {
-            val next = if (checked) selected - recipient.id else selected + recipient.id
-            selected = next
-            table.setMembers(listId, next)
-            onChanged()
+          modifier = if (editing) {
+            Modifier.clickable {
+              selected = if (checked) selected - recipient.id else selected + recipient.id
+            }
+          } else {
+            Modifier
           }
         )
       }
@@ -262,12 +316,8 @@ private fun ListMembersScreen(
       confirmButton = {
         TextButton(
           enabled = draftName.isNotBlank(),
-          onClick = {
-            table.renameList(listId, draftName.trim())
-            renameOpen = false
-            onChanged()
-          }
-        ) { Text(stringResource(R.string.QuickSend__save)) }
+          onClick = { renameOpen = false }
+        ) { Text(stringResource(R.string.QuickSend__done)) }
       },
       dismissButton = {
         TextButton(onClick = { renameOpen = false }) { Text(stringResource(R.string.QuickSend__cancel)) }
@@ -289,6 +339,23 @@ private fun ListMembersScreen(
       },
       dismissButton = {
         TextButton(onClick = { deleteOpen = false }) { Text(stringResource(R.string.QuickSend__cancel)) }
+      }
+    )
+  }
+
+  if (discardOpen) {
+    AlertDialog(
+      onDismissRequest = { discardOpen = false },
+      title = { Text(stringResource(R.string.QuickSend__discard_changes), color = MaterialTheme.colorScheme.onSurface) },
+      confirmButton = {
+        TextButton(onClick = {
+          discardOpen = false
+          editing = false
+          onBack()
+        }) { Text(stringResource(R.string.QuickSend__discard)) }
+      },
+      dismissButton = {
+        TextButton(onClick = { discardOpen = false }) { Text(stringResource(R.string.QuickSend__cancel)) }
       }
     )
   }

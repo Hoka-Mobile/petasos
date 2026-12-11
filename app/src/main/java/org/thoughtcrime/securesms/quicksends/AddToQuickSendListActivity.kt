@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.quicksends
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,11 @@ class AddToQuickSendListActivity : PassphraseRequiredActivity() {
         AddToListScreen(
           recipientId = recipientId,
           onBack = { finish() },
-          onCreateLists = { startActivity(QuickSendListsActivity.intent(this)) }
+          onCreateLists = { startActivity(QuickSendListsActivity.intent(this)) },
+          onSaved = {
+            Toast.makeText(this, R.string.QuickSend__saved_list, Toast.LENGTH_SHORT).show()
+            finish()
+          }
         )
       }
     }
@@ -80,7 +85,8 @@ class AddToQuickSendListActivity : PassphraseRequiredActivity() {
 private fun AddToListScreen(
   recipientId: RecipientId,
   onBack: () -> Unit,
-  onCreateLists: () -> Unit
+  onCreateLists: () -> Unit,
+  onSaved: () -> Unit
 ) {
   val context = LocalContext.current
   var generation by remember { mutableIntStateOf(0) }
@@ -88,6 +94,7 @@ private fun AddToListScreen(
   val recipient = remember(recipientId) { Recipient.resolved(recipientId) }
   val lists = remember(generation) { SignalDatabase.quickSends.lists() }
   val membership = remember(generation) { SignalDatabase.quickSends.listsContaining(recipientId) }
+  var chosen by remember(membership) { mutableStateOf(membership) }
   val visible = lists.filter { it.name.contains(query, ignoreCase = true) }
   val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
 
@@ -105,6 +112,18 @@ private fun AddToListScreen(
           IconButton(onClick = onBack) {
             Icon(imageVector = SignalIcons.ArrowStart.imageVector, contentDescription = stringResource(R.string.QuickSend__back))
           }
+        },
+        actions = {
+          TextButton(onClick = {
+            lists.forEach { list ->
+              val want = list.id in chosen
+              val had = list.id in membership
+              if (want != had) {
+                SignalDatabase.quickSends.setMember(list.id, recipientId, include = want)
+              }
+            }
+            onSaved()
+          }) { Text(stringResource(R.string.QuickSend__save)) }
         }
       )
     }
@@ -146,7 +165,7 @@ private fun AddToListScreen(
         }
       }
       items(visible, key = { it.id }) { list ->
-        val checked = list.id in membership
+        val checked = list.id in chosen
         ListItem(
           headlineContent = { Text(list.name, color = MaterialTheme.colorScheme.onSurface) },
           supportingContent = {
@@ -158,8 +177,7 @@ private fun AddToListScreen(
           trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
           colors = colors,
           modifier = Modifier.clickable {
-            SignalDatabase.quickSends.setMember(list.id, recipientId, include = !checked)
-            generation += 1
+            chosen = if (checked) chosen - list.id else chosen + list.id
           }
         )
       }

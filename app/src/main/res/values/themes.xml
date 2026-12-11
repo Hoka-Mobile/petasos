@@ -838,6 +838,11 @@
         <item name="android:textAppearance">@style/Signal.Text.LabelLarge</item>
     </style>
 
+    <style name="Theme.Signal.QuickSendPopup" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowMinWidthMajor">88%</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+    </style>
+
     <style name="ThemeOverlay.Signal.EditProfileInput" parent="ThemeOverlay.MaterialComponents">
         <item name="colorAccent">?attr/signal_accent_primary</item>
         <item name="colorControlNormal">?attr/signal_accent_primary</item>
