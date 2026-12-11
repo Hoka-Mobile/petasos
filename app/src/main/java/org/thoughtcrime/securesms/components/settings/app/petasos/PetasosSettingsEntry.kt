@@ -5,7 +5,6 @@
 
 package org.thoughtcrime.securesms.components.settings.app.petasos
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +23,6 @@ import org.thoughtcrime.securesms.components.settings.app.AppSettingsRepository
 import org.thoughtcrime.securesms.components.settings.app.labs.LabsSettingsViewModel
 import org.thoughtcrime.securesms.flags.PetasosFlags
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.osm.OfflineMapsActivity
 import org.thoughtcrime.securesms.pin.RecoveryPinGuard
 
 /** Reuses the existing Labs preferences and toggle handling for Petasos's selected features. */
@@ -58,9 +56,6 @@ fun PetasosSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Uni
         BackupKeyAuthentication.setEnabled(context, desired)
         protectBackupKey = desired
       }
-    },
-    onOfflineMapsClicked = {
-      context.startActivity(Intent(context, OfflineMapsActivity::class.java))
     }
   )
 }

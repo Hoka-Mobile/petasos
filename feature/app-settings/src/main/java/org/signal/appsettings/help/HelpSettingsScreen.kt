@@ -6,6 +6,7 @@
 package org.signal.appsettings.help
 
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,7 +59,8 @@ fun HelpSettingsScreen(
   state: HelpSettingsState,
   onEvent: (HelpSettingsEvent) -> Unit,
   modifier: Modifier = Modifier,
-  showAppUpdatesRow: Boolean = true
+  showAppUpdatesRow: Boolean = true,
+  developerTools: LazyListScope.() -> Unit = {}
 ) {
   Scaffolds.Settings(
     title = stringResource(R.string.preferences__help),
@@ -146,6 +148,10 @@ fun HelpSettingsScreen(
           onCheckChanged = { onEvent(HelpSettingsEvent.DeveloperOptionsChanged(it)) },
           modifier = Modifier.testTag(HelpSettingsTestTags.ROW_DEVELOPER_OPTIONS)
         )
+      }
+
+      if (state.developerOptionsEnabled) {
+        developerTools()
       }
 
       if (state.developerOptionsEnabled) {

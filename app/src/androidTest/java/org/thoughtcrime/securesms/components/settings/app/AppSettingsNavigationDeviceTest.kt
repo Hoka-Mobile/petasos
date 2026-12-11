@@ -17,7 +17,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -148,9 +147,8 @@ class AppSettingsNavigationDeviceTest {
       val home = compose.onNodeWithTag(AppSettingsTestTags.SCROLLER)
 
       withScreenSecurityTemporarilyDisabled(scenario) {
-        home.performScrollToNode(hasText(collieSupport))
-        compose.onNodeWithText(collieSupport).assertIsDisplayed()
-        compose.onNodeWithText(mollySupport).assertExists()
+        compose.onNodeWithText(collieSupport).assertDoesNotExist()
+        compose.onNodeWithText(mollySupport).assertDoesNotExist()
         captureScreenshot(scenario, "settings-support")
 
         home.performScrollToNode(hasTestTag(AppSettingsTestTags.ROW_ACCOUNT))

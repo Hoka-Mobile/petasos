@@ -42,7 +42,6 @@ import org.signal.emoji.EmojiText
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsState.Dialog
-import org.thoughtcrime.securesms.components.settings.conversation.shared.ArchiveChatRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.BlockRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBar
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBarState
@@ -357,7 +356,7 @@ private fun LazyListScope.endGroupSection(
   }
 }
 
-/** Archiving and deleting, which we only offer once a group has been ended. */
+/** Deleting, which we only offer once a group has been ended. */
 private fun LazyListScope.terminatedGroupSection(
   state: GroupSettingsState,
   onEvent: (GroupSettingsEvent) -> Unit
@@ -367,13 +366,6 @@ private fun LazyListScope.terminatedGroupSection(
   }
 
   item { Dividers.Default() }
-
-  item {
-    ArchiveChatRow(
-      isArchived = state.isArchived,
-      onClick = { onEvent(GroupSettingsEvent.ArchiveChatClicked) }
-    )
-  }
 
   item {
     DeleteChatRow(onClick = { onEvent(GroupSettingsEvent.DeleteChatClicked) })

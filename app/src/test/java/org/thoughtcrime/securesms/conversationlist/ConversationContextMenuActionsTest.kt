@@ -63,7 +63,7 @@ class ConversationContextMenuActionsTest {
     assertThat(titles.contains("string-${R.string.ConversationListFragment_mute}")).isTrue()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_select}")).isTrue()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_add_to_folder}")).isTrue()
-    assertThat(titles.contains("string-${R.string.ConversationListFragment_archive}")).isTrue()
+    assertThat(titles.contains("string-${R.string.ConversationListFragment_archive}")).isFalse()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_delete}")).isTrue()
   }
 
@@ -86,7 +86,7 @@ class ConversationContextMenuActionsTest {
     assertThat(titles.contains("string-${R.string.ConversationListFragment_add_to_folder}")).isTrue()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_pin}")).isTrue()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_mute}")).isTrue()
-    assertThat(titles.contains("string-${R.string.ConversationListFragment_archive}")).isTrue()
+    assertThat(titles.contains("string-${R.string.ConversationListFragment_archive}")).isFalse()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_delete}")).isTrue()
     assertThat(titles.contains("string-${R.string.ConversationListFragment_open_incognito}")).isTrue()
   }

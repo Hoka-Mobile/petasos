@@ -2,11 +2,6 @@ package org.thoughtcrime.securesms.components.settings.app
 
 import androidx.navigation.fragment.NavHostFragment
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -42,23 +37,12 @@ class StoriesSettingsNavigationTest {
     AppDependencies.networkManager.setNetworkEnabled(false)
 
     ActivityScenario.launch<AppSettingsActivity>(AppSettingsActivity.home(context)).use { scenario ->
-      scrollTo(AppSettingsTestTags.ROW_STORIES)
+      compose.onNodeWithTag(AppSettingsTestTags.ROW_STORIES).assertDoesNotExist()
+      scrollTo(AppSettingsTestTags.ROW_CHATS)
       val appearance = compose.onNodeWithTag(AppSettingsTestTags.ROW_APPEARANCE).fetchSemanticsNode().boundsInRoot
       val chats = compose.onNodeWithTag(AppSettingsTestTags.ROW_CHATS).fetchSemanticsNode().boundsInRoot
-      val stories = compose.onNodeWithTag(AppSettingsTestTags.ROW_STORIES).fetchSemanticsNode().boundsInRoot
       assertTrue("Appearance precedes Chats", appearance.bottom <= chats.top)
-      assertEquals("Stories immediately follows Chats", chats.bottom, stories.top, 1f)
 
-      compose.onNodeWithTag(AppSettingsTestTags.ROW_STORIES).performClick()
-      compose.waitForIdle()
-      scenario.onActivity { activity ->
-        val host = activity.supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
-        assertEquals(R.id.storiesPrivacySettingsFragment, host.navController.currentDestination?.id)
-      }
-      onView(withText(R.string.preferences__stories)).check(matches(isDisplayed()))
-
-      pressBack()
-      scrollTo(AppSettingsTestTags.ROW_STORIES)
       compose.onNodeWithTag(AppSettingsTestTags.ROW_CHATS).performClick()
       compose.waitForIdle()
       scenario.onActivity { activity ->

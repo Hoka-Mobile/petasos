@@ -130,37 +130,22 @@ object ConversationContextMenuActions {
       )
     }
 
-    if (snapshot.archived) {
-      items.add(
-        ActionItem(
-          R.drawable.symbol_archive_up_24,
-          resources.getString(R.string.ConversationListFragment_unarchive)
-        ) { callbacks.onUnarchive() }
-      )
-    } else {
-      if (!fromSearch) {
-        if (snapshot.canAddToFolder) {
-          items.add(
-            ActionItem(
-              R.drawable.symbol_folder_add,
-              resources.getString(R.string.ConversationListFragment_add_to_folder)
-            ) { callbacks.onAddToFolder() }
-          )
-        } else if (snapshot.canRemoveFromFolder) {
-          items.add(
-            ActionItem(
-              R.drawable.symbol_folder_minus,
-              resources.getString(R.string.ConversationListFragment_remove_from_folder)
-            ) { callbacks.onRemoveFromFolder() }
-          )
-        }
+    if (!snapshot.archived && !fromSearch) {
+      if (snapshot.canAddToFolder) {
+        items.add(
+          ActionItem(
+            R.drawable.symbol_folder_add,
+            resources.getString(R.string.ConversationListFragment_add_to_folder)
+          ) { callbacks.onAddToFolder() }
+        )
+      } else if (snapshot.canRemoveFromFolder) {
+        items.add(
+          ActionItem(
+            R.drawable.symbol_folder_minus,
+            resources.getString(R.string.ConversationListFragment_remove_from_folder)
+          ) { callbacks.onRemoveFromFolder() }
+        )
       }
-      items.add(
-        ActionItem(
-          R.drawable.symbol_archive_24,
-          resources.getString(R.string.ConversationListFragment_archive)
-        ) { callbacks.onArchive() }
-      )
     }
 
     items.add(

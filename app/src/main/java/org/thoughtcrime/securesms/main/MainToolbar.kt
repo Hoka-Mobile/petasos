@@ -355,26 +355,6 @@ private fun SearchToolbar(
       },
       trailingIcon = {
         Row {
-          if (SignalStore.labs.betterSearch) {
-            Box(contentAlignment = Alignment.TopEnd) {
-              IconButtons.IconButton(
-                onClick = callback::onSearchFilterClick
-              ) {
-                Icon(
-                  imageVector = ImageVector.vectorResource(R.drawable.symbol_filter_24),
-                  contentDescription = stringResource(R.string.MainToolbar__search_filter_content_description)
-                )
-              }
-              if (state.hasActiveSearchFilter) {
-                Box(
-                  modifier = Modifier
-                    .padding(top = 8.dp, end = 8.dp)
-                    .size(8.dp)
-                    .background(color = MaterialTheme.colorScheme.primary, shape = CircleShape)
-                )
-              }
-            }
-          }
           if (state.searchQuery.isNotEmpty()) {
             IconButtons.IconButton(
               onClick = {
@@ -804,34 +784,6 @@ private fun ChatDropdownItems(state: MainToolbarState, callback: MainToolbarCall
     },
     onClick = {
       callback.onNotesClick()
-      onOptionSelected()
-    }
-  )
-
-  if (SignalStore.labs.starredMessages) {
-    DropdownMenus.Item(
-      leadingIconResId = R.drawable.symbol_star_24,
-      text = {
-        Text(
-          text = stringResource(R.string.text_secure_normal__starred_messages)
-        )
-      },
-      onClick = {
-        callback.onStarredMessagesClick()
-        onOptionSelected()
-      }
-    )
-  }
-
-  DropdownMenus.Item(
-    leadingIconResId = R.drawable.symbol_archive_24,
-    text = {
-      Text(
-        text = stringResource(R.string.AndroidManifest_archived_conversations)
-      )
-    },
-    onClick = {
-      callback.onOpenArchiveClick()
       onOptionSelected()
     }
   )

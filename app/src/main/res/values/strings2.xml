@@ -30,6 +30,8 @@
     <string name="preferences_network__online">Online</string>
     <string name="WipeMemoryService_secure_wipe_in_progress">Secure wipe in progress</string>
     <string name="WipeMemoryService_clearing_unencrypted_data_from_ram">Clearing unencrypted data from RAM</string>
+    <string name="PassphraseCreateActivity_welcome_to_petasos">Welcome to Petasos</string>
+    <string name="PassphraseCreateActivity_database_encryption_not_recommended_on_grapheneos">Database encryption is not recommended on GrapheneOS.</string>
     <string name="PassphraseCreateActivity_now_you_can_set_a_passphrase_to_encrypt_the_database">Now you can set a passphrase to encrypt the database. Until it\'s unlocked, Petasos cannot receive notifications or calls. This helps protect data on lost or stolen devices.</string>
     <string name="PassphraseCreateActivity_require_passphrase_to_unlock_molly">Require passphrase to unlock Petasos?</string>
     <string name="PassphraseCreateActivity_turn_on_database_encryption">Turn on database encryption</string>
@@ -298,7 +300,7 @@
     <string name="JourneyNavHud__tap_to_open">Tap to open Petasos navigation</string>
 
     <string name="HelpSettingsFragment__developer_options">Developer options</string>
-    <string name="HelpSettingsFragment__developer_options_summary">Show Labs, Internal preferences, and Signal UUID tools. Keep this off unless you need unfinished tools.</string>
+    <string name="HelpSettingsFragment__developer_options_summary">Show incognito view, offline maps, the network probe, Labs, and Internal preferences. Keep this off unless you need them.</string>
     <string name="HelpSettingsFragment__show_signal_uuids">Show Signal UUIDs</string>
     <string name="HelpSettingsFragment__show_signal_uuids_summary">View and copy your ACI and PNI, and other people\'s Signal UUIDs from their contact sheet.</string>
     <string name="HelpSettingsFragment__your_signal_uuid">Your Signal UUID (ACI)</string>

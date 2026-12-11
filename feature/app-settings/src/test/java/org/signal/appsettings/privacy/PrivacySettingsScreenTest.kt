@@ -301,23 +301,11 @@ class PrivacySettingsScreenTest {
   }
 
   @Test
-  fun `clicking check connection emits NetworkCheckConnectionClicked`() {
-    setContent(PrivacySettingsState())
-
-    scrollTo(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION)
-    composeTestRule.onNodeWithText("No connection test has run.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION).performClick()
-
-    assertThat(interactionEvents).containsExactly(PrivacySettingsEvent.NetworkCheckConnectionClicked)
-  }
-
-  @Test
-  fun `check connection is disabled while a test runs and says it goes through the proxy`() {
+  fun `the network probe is not on the privacy screen`() {
     setContent(PrivacySettingsState(networkConnectionStatus = PrivacySettingsState.NetworkConnectionStatus.Checking(throughProxy = true)))
 
-    scrollTo(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION)
-    composeTestRule.onNodeWithTag(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION).assertIsNotEnabled()
-    composeTestRule.onNodeWithText("Checking through the configured proxy…").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Checking through the configured proxy…").assertDoesNotExist()
   }
 
   @Test

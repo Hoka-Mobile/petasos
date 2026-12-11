@@ -25,7 +25,7 @@
             android:gravity="center_horizontal"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
-            android:text="@string/preferences__passphrase_lock"
+            android:text="@string/PassphraseCreateActivity_welcome_to_petasos"
             android:textAppearance="?android:attr/textAppearanceMedium"
             android:textColor="@android:color/white"
             android:textIsSelectable="false"
@@ -61,6 +61,19 @@
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:text="@string/PassphraseCreateActivity_now_you_can_set_a_passphrase_to_encrypt_the_database"
+            android:textColor="@color/core_white"
+            android:textIsSelectable="false"
+            android:textSize="18sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="sans-serif-light"
+            android:gravity="center_horizontal"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:text="@string/PassphraseCreateActivity_database_encryption_not_recommended_on_grapheneos"
             android:textColor="@color/core_white"
             android:textIsSelectable="false"
             android:textSize="18sp" />

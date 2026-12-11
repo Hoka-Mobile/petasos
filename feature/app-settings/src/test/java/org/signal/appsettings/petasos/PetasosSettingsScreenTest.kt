@@ -44,11 +44,11 @@ class PetasosSettingsScreenTest {
   private val events = mutableListOf<LabsSettingsEvent>()
 
   @Test
-  fun `the Petasos screen contains a Labs section`() {
+  fun `the Petasos screen no longer lists Labs`() {
     setContent(LabsSettingsState())
 
     composeTestRule.onNodeWithText("Petasos").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Labs").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Labs").assertDoesNotExist()
   }
 
   @Test
@@ -154,13 +154,10 @@ class PetasosSettingsScreenTest {
     composeTestRule.onNodeWithText("Hardening").assertIsDisplayed()
     val hardeningScroll = scrollPosition()
 
-    scrollTo(CollieSettingsTestTags.SECTION_LABS)
-    composeTestRule.onNodeWithText("Labs").assertIsDisplayed()
-    val labsScroll = scrollPosition()
-
     assertThat(updatesScroll).isLessThanOrEqualTo(privacyScroll)
     assertThat(privacyScroll).isLessThanOrEqualTo(hardeningScroll)
-    assertThat(hardeningScroll).isLessThanOrEqualTo(labsScroll)
+    composeTestRule.onNodeWithTag(CollieSettingsTestTags.SECTION_LABS).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(CollieSettingsTestTags.ROW_OFFLINE_MAPS).assertDoesNotExist()
 
     scrollTo(CollieSettingsTestTags.ROW_GROUP_PRIVACY)
     composeTestRule.onNodeWithTag(CollieSettingsTestTags.ROW_GROUP_PRIVACY).performClick()
@@ -168,28 +165,7 @@ class PetasosSettingsScreenTest {
   }
 
   @Test
-  fun `the public features emit their enable events`() {
-    setContent(LabsSettingsState(incognito = false))
-
-    val expected = mapOf(
-      CollieSettingsTestTags.ROW_STORY_ARCHIVE to LabsSettingsEvent.StoryArchiveToggled(true),
-      CollieSettingsTestTags.ROW_INCOGNITO to LabsSettingsEvent.IncognitoToggled(true),
-      CollieSettingsTestTags.ROW_BETTER_SEARCH to LabsSettingsEvent.BetterSearchToggled(true),
-      CollieSettingsTestTags.ROW_STARRED_MESSAGES to LabsSettingsEvent.StarredMessagesToggled(true)
-    )
-
-    expected.forEach { (tag, event) ->
-      events.clear()
-      scrollTo(tag)
-      switchIn(tag).assertIsOff()
-      composeTestRule.onNodeWithTag(tag).performClick()
-
-      assertThat(events).containsExactly(event)
-    }
-  }
-
-  @Test
-  fun `enabled public features render as on and can be disabled`() {
+  fun `story archive, incognito, better search, and starred messages are not on this screen`() {
     setContent(
       LabsSettingsState(
         storyArchive = true,
@@ -199,20 +175,14 @@ class PetasosSettingsScreenTest {
       )
     )
 
-    val expected = mapOf(
-      CollieSettingsTestTags.ROW_STORY_ARCHIVE to LabsSettingsEvent.StoryArchiveToggled(false),
-      CollieSettingsTestTags.ROW_INCOGNITO to LabsSettingsEvent.IncognitoToggled(false),
-      CollieSettingsTestTags.ROW_BETTER_SEARCH to LabsSettingsEvent.BetterSearchToggled(false),
-      CollieSettingsTestTags.ROW_STARRED_MESSAGES to LabsSettingsEvent.StarredMessagesToggled(false)
-    )
-
-    expected.forEach { (tag, event) ->
-      events.clear()
-      scrollTo(tag)
-      switchIn(tag).assertIsOn()
-      composeTestRule.onNodeWithTag(tag).performClick()
-
-      assertThat(events).containsExactly(event)
+    listOf(
+      CollieSettingsTestTags.ROW_STORY_ARCHIVE,
+      CollieSettingsTestTags.ROW_INCOGNITO,
+      CollieSettingsTestTags.ROW_BETTER_SEARCH,
+      CollieSettingsTestTags.ROW_STARRED_MESSAGES,
+      CollieSettingsTestTags.SECTION_LABS
+    ).forEach { tag ->
+      composeTestRule.onNodeWithTag(tag).assertDoesNotExist()
     }
   }
 
@@ -226,18 +196,16 @@ class PetasosSettingsScreenTest {
       )
     )
 
-    val publicRows = listOf(
+    listOf(
       CollieSettingsTestTags.ROW_STORY_ARCHIVE,
       CollieSettingsTestTags.ROW_INCOGNITO,
       CollieSettingsTestTags.ROW_BETTER_SEARCH,
       CollieSettingsTestTags.ROW_STARRED_MESSAGES
-    )
-    publicRows.forEach { tag ->
-      scrollTo(tag)
-      composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(LabsSettingsTestTags.ROW_INDIVIDUAL_CHAT_PLAINTEXT_EXPORT).assertDoesNotExist()
-      composeTestRule.onNodeWithTag(LabsSettingsTestTags.ROW_IMPROVED_MESSAGE_DELETION).assertDoesNotExist()
+    ).forEach { tag ->
+      composeTestRule.onNodeWithTag(tag).assertDoesNotExist()
     }
+    composeTestRule.onNodeWithTag(LabsSettingsTestTags.ROW_INDIVIDUAL_CHAT_PLAINTEXT_EXPORT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(LabsSettingsTestTags.ROW_IMPROVED_MESSAGE_DELETION).assertDoesNotExist()
   }
 
   private fun switchIn(rowTag: String) = composeTestRule.onNode(isToggleable() and hasAnyAncestor(hasTestTag(rowTag)))

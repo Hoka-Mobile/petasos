@@ -1,0 +1,4 @@
+- Notifications use the Petasos key.
+- First run welcomes you and says database encryption is not recommended on GrapheneOS.
+- Incognito view, offline maps, and the network probe are under Developer options.
+- Donate, star, archive, stories, and better search are gone. Inbox search stays.

@@ -148,13 +148,10 @@ class AppSettingsScreenTest {
   }
 
   @Test
-  fun `stories opens from the settings home`() {
+  fun `stories is not on the settings home`() {
     setContent(createState())
 
-    scrollTo(AppSettingsTestTags.ROW_STORIES)
-    composeTestRule.onNodeWithTag(AppSettingsTestTags.ROW_STORIES).performClick()
-
-    assertThat(interactionEvents).containsExactly(AppSettingsEvent.StoriesClicked)
+    composeTestRule.onNodeWithTag(AppSettingsTestTags.ROW_STORIES).assertDoesNotExist()
   }
 
   @Test
@@ -166,7 +163,6 @@ class AppSettingsScreenTest {
       AppSettingsTestTags.ROW_COLLIE to AppSettingsEvent.CollieClicked,
       AppSettingsTestTags.ROW_APPEARANCE to AppSettingsEvent.AppearanceClicked,
       AppSettingsTestTags.ROW_CHATS to AppSettingsEvent.ChatsClicked,
-      AppSettingsTestTags.ROW_STORIES to AppSettingsEvent.StoriesClicked,
       AppSettingsTestTags.ROW_NOTIFICATIONS to AppSettingsEvent.NotificationsClicked,
       AppSettingsTestTags.ROW_PRIVACY to AppSettingsEvent.PrivacyClicked,
       AppSettingsTestTags.ROW_BACKUPS to AppSettingsEvent.BackupsClicked,
@@ -200,7 +196,6 @@ class AppSettingsScreenTest {
 
     listOf(
       AppSettingsTestTags.ROW_CHATS,
-      AppSettingsTestTags.ROW_STORIES,
       AppSettingsTestTags.ROW_NOTIFICATIONS,
       AppSettingsTestTags.ROW_PRIVACY,
       AppSettingsTestTags.ROW_BACKUPS

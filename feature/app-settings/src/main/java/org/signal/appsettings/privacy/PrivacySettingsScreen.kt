@@ -546,16 +546,6 @@ private fun LazyListScope.networkSection(
     Texts.SectionHeader(text = stringResource(R.string.preferences__network))
   }
 
-  item(key = "network_check") {
-    Rows.TextRow(
-      text = stringResource(R.string.preferences_network__check_connection),
-      label = state.networkConnectionStatus.message(),
-      enabled = state.networkConnectionStatus !is PrivacySettingsState.NetworkConnectionStatus.Checking,
-      onClick = { onEvent(PrivacySettingsEvent.NetworkCheckConnectionClicked) },
-      modifier = Modifier.testTag(PrivacySettingsTestTags.ROW_NETWORK_CHECK_CONNECTION)
-    )
-  }
-
   item(key = "network_proxy") {
     Rows.TextRow(
       text = stringResource(R.string.preferences_use_proxy),
@@ -567,20 +557,6 @@ private fun LazyListScope.networkSection(
 
   item(key = "divider_network") {
     Dividers.Default()
-  }
-}
-
-@Composable
-private fun PrivacySettingsState.NetworkConnectionStatus.message(): String {
-  return when (this) {
-    PrivacySettingsState.NetworkConnectionStatus.NotChecked -> stringResource(R.string.network_privacy_inline__not_checked)
-    is PrivacySettingsState.NetworkConnectionStatus.Checking -> if (throughProxy) {
-      stringResource(R.string.network_privacy_inline__checking_through_proxy)
-    } else {
-      stringResource(R.string.network_privacy_inline__checking)
-    }
-    PrivacySettingsState.NetworkConnectionStatus.Succeeded -> stringResource(R.string.network_privacy_inline__test_succeeded)
-    PrivacySettingsState.NetworkConnectionStatus.Failed -> stringResource(R.string.network_privacy_inline__test_failed)
   }
 }
 

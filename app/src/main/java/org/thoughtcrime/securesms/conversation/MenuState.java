@@ -107,11 +107,11 @@ public final class MenuState {
   }
 
   public boolean shouldShowStarMessage() {
-    return starMessage;
+    return false;
   }
 
   public boolean shouldShowUnstarMessage() {
-    return unstarMessage;
+    return false;
   }
 
   public boolean shouldShowViewStickerPackAction() {

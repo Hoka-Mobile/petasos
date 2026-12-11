@@ -91,7 +91,7 @@ class ConversationSettingsRepository(
   }
 
   fun isStarredMessagesEnabled(): Boolean {
-    return SignalStore.labs.starredMessages
+    return false
   }
 
   fun isAddToStoryAvailable(): Boolean {

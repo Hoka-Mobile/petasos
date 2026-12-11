@@ -47,7 +47,6 @@ import org.thoughtcrime.securesms.megaphone.Megaphone
 import org.thoughtcrime.securesms.megaphone.Megaphones
 import org.thoughtcrime.securesms.notifications.profiles.NotificationProfile
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.stories.Stories
 import java.util.Optional
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -297,7 +296,7 @@ class MainNavigationViewModel(
       it.copy(
         compact = SignalStore.settings.useCompactNavigationBar,
         destinations = MainNavigationBarState.ALL_DESTINATIONS.filter { destination ->
-          destination != MainListRoute.Stories || Stories.isFeatureEnabled()
+          destination != MainListRoute.Stories
         }
       )
     }

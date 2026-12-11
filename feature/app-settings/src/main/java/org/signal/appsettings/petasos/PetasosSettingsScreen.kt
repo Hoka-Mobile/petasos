@@ -6,15 +6,11 @@
 package org.signal.appsettings.petasos
 
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewWrapper
-import androidx.compose.ui.unit.dp
 import org.signal.appsettings.AppSettingsLazyColumn
 import org.signal.appsettings.R
 import org.signal.appsettings.labs.LabsSettingsEvent
@@ -25,7 +21,6 @@ import org.signal.core.ui.compose.Scaffolds
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.SignalPreviewWrapper
 import org.signal.core.ui.compose.Texts
-import org.signal.core.ui.compose.horizontalGutters
 
 @VisibleForTesting
 object CollieSettingsTestTags {
@@ -44,8 +39,9 @@ object CollieSettingsTestTags {
   const val ROW_OFFLINE_MAPS = "petasos-offline-maps"
 }
 
-/** Petasos settings, beginning with the selected experimental features offered to all users. */
+/** Petasos settings. Incognito, maps, and the network probe live under Help → Developer options. */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun PetasosSettingsScreen(
   state: LabsSettingsState,
   onEvent: (LabsSettingsEvent) -> Unit,
@@ -58,8 +54,7 @@ fun PetasosSettingsScreen(
   recoveryPinGuardEnabled: Boolean = false,
   onRecoveryPinGuardChanged: (Boolean) -> Unit = {},
   protectBackupKey: Boolean = false,
-  onProtectBackupKeyChanged: (Boolean) -> Unit = {},
-  onOfflineMapsClicked: () -> Unit = {}
+  onProtectBackupKeyChanged: (Boolean) -> Unit = {}
 ) {
   Scaffolds.Settings(
     title = stringResource(R.string.CollieSettings__title),
@@ -102,15 +97,6 @@ fun PetasosSettingsScreen(
         }
       }
 
-      item {
-        Rows.TextRow(
-          text = stringResource(R.string.CollieSettings__offline_maps),
-          label = stringResource(R.string.OfflineMaps__summary),
-          onClick = onOfflineMapsClicked,
-          modifier = Modifier.testTag(CollieSettingsTestTags.ROW_OFFLINE_MAPS)
-        )
-      }
-
       if (showHardening) {
         item {
           Texts.SectionHeader(
@@ -140,58 +126,6 @@ fun PetasosSettingsScreen(
         }
       }
 
-      item {
-        Texts.SectionHeader(
-          text = stringResource(R.string.CollieSettings__labs),
-          modifier = Modifier.testTag(CollieSettingsTestTags.SECTION_LABS)
-        )
-        Text(
-          text = stringResource(R.string.CollieSettings__labs_description),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.horizontalGutters().padding(bottom = 16.dp)
-        )
-      }
-
-      item {
-        Rows.ToggleRow(
-          checked = state.storyArchive,
-          text = stringResource(R.string.CollieSettings__story_archive),
-          label = stringResource(R.string.CollieSettings__story_archive_description),
-          onCheckChanged = { onEvent(LabsSettingsEvent.StoryArchiveToggled(it)) },
-          modifier = Modifier.testTag(CollieSettingsTestTags.ROW_STORY_ARCHIVE)
-        )
-      }
-
-      item {
-        Rows.ToggleRow(
-          checked = state.incognito,
-          text = stringResource(R.string.CollieSettings__incognito),
-          label = stringResource(R.string.CollieSettings__incognito_description),
-          onCheckChanged = { onEvent(LabsSettingsEvent.IncognitoToggled(it)) },
-          modifier = Modifier.testTag(CollieSettingsTestTags.ROW_INCOGNITO)
-        )
-      }
-
-      item {
-        Rows.ToggleRow(
-          checked = state.betterSearch,
-          text = stringResource(R.string.CollieSettings__better_search),
-          label = stringResource(R.string.CollieSettings__better_search_description),
-          onCheckChanged = { onEvent(LabsSettingsEvent.BetterSearchToggled(it)) },
-          modifier = Modifier.testTag(CollieSettingsTestTags.ROW_BETTER_SEARCH)
-        )
-      }
-
-      item {
-        Rows.ToggleRow(
-          checked = state.starredMessages,
-          text = stringResource(R.string.CollieSettings__starred_messages),
-          label = stringResource(R.string.CollieSettings__starred_messages_description),
-          onCheckChanged = { onEvent(LabsSettingsEvent.StarredMessagesToggled(it)) },
-          modifier = Modifier.testTag(CollieSettingsTestTags.ROW_STARRED_MESSAGES)
-        )
-      }
     }
   }
 }

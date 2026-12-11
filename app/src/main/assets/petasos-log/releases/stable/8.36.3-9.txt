@@ -1,0 +1,16 @@
+version: 8.36.3-9
+date: 2026-12-11
+tag: v8.36.3-9
+highlights: stable-8.36.3-9
+
+topic: look
+Status-bar notifications use the Petasos key.
+
+topic: look
+The first-run screen welcomes you to Petasos and says database encryption is not recommended on GrapheneOS.
+
+topic: settings
+Incognito view, offline maps, and the network probe are under Developer options. Incognito stays on unless you turn it off.
+
+topic: settings
+Donate, star, archive, stories, and better search are gone. Inbox search stays.
