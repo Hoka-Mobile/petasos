@@ -91,6 +91,9 @@ sealed interface ConversationSettingsAction {
   /** Open the chat color and wallpaper screen. */
   data class OpenChatWallpaper(val recipientId: RecipientId) : ConversationSettingsAction
 
+  /** Add this chat to a quick-send list. */
+  data class OpenQuickSendLists(val recipientId: RecipientId) : ConversationSettingsAction
+
   /** Open the sounds and notifications screen. */
   data class NavigateToSoundsAndNotifications(val recipientId: RecipientId) : ConversationSettingsAction
 

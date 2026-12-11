@@ -70,6 +70,9 @@ sealed interface GroupSettingsEvent {
   /** The user tapped the chat color and wallpaper row. */
   data object ChatColorAndWallpaperClicked : GroupSettingsEvent
 
+  /** The user tapped the row that adds this group to a quick-send list. */
+  data object QuickSendListClicked : GroupSettingsEvent
+
   /** The user tapped the sounds and notifications row. */
   data object SoundsAndNotificationsClicked : GroupSettingsEvent
 

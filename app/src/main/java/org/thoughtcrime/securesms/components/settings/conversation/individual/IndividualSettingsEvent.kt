@@ -73,6 +73,9 @@ sealed interface IndividualSettingsEvent {
   /** The user tapped the chat color and wallpaper row. */
   data object ChatColorAndWallpaperClicked : IndividualSettingsEvent
 
+  /** The user tapped the row that adds this chat to a quick-send list. */
+  data object QuickSendListClicked : IndividualSettingsEvent
+
   /** The user tapped the sounds and notifications row. */
   data object SoundsAndNotificationsClicked : IndividualSettingsEvent
 

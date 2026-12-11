@@ -188,6 +188,9 @@ class IndividualSettingsViewModel(
       IndividualSettingsEvent.ChatColorAndWallpaperClicked -> {
         _actions.send(ConversationSettingsAction.OpenChatWallpaper(recipientId))
       }
+      IndividualSettingsEvent.QuickSendListClicked -> {
+        _actions.send(ConversationSettingsAction.OpenQuickSendLists(recipientId))
+      }
       IndividualSettingsEvent.SoundsAndNotificationsClicked -> {
         _actions.send(ConversationSettingsAction.NavigateToSoundsAndNotifications(recipientId))
       }

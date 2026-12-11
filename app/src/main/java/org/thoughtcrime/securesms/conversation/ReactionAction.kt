@@ -24,5 +24,6 @@ enum class ReactionAction {
   STAR_MESSAGE,
   UNSTAR_MESSAGE,
   VIEW_STICKER_PACK,
-  SEND_TO_LIST
+  SEND_TO_LIST,
+  SAVE_MESSAGE
 }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +57,6 @@ class MyMessagesActivity : PassphraseRequiredActivity() {
       SignalTheme {
         MyMessagesScreen(
           onBack = { finish() },
-          onCreate = { startActivity(MyMessageEditorActivity.createIntent(this)) },
-          onEdit = { id -> startActivity(MyMessageEditorActivity.editIntent(this, id)) },
           onSendToList = { id -> startActivity(QuickSendPickerActivity.forTemplateLists(this, id)) },
           onSendToChats = { id -> startActivity(QuickSendPickerActivity.forTemplateChats(this, id)) }
         )
@@ -76,8 +73,6 @@ class MyMessagesActivity : PassphraseRequiredActivity() {
 @Composable
 private fun MyMessagesScreen(
   onBack: () -> Unit,
-  onCreate: () -> Unit,
-  onEdit: (Long) -> Unit,
   onSendToList: (Long) -> Unit,
   onSendToChats: (Long) -> Unit
 ) {
@@ -99,11 +94,6 @@ private fun MyMessagesScreen(
           }
         }
       )
-    },
-    floatingActionButton = {
-      FloatingActionButton(onClick = onCreate) {
-        Icon(imageVector = SignalIcons.Plus.imageVector, contentDescription = stringResource(R.string.QuickSend__new_message))
-      }
     }
   ) { padding ->
     if (templates.isEmpty()) {
@@ -120,7 +110,6 @@ private fun MyMessagesScreen(
         items(templates, key = { it.id }) { template ->
           TemplateRow(
             template = template,
-            onEdit = { onEdit(template.id) },
             onDelete = { pendingDelete = template.id },
             onSendToList = { onSendToList(template.id) },
             onSendToChats = { onSendToChats(template.id) }
@@ -152,28 +141,28 @@ private fun MyMessagesScreen(
 @Composable
 private fun TemplateRow(
   template: QuickSendTable.TemplateSummary,
-  onEdit: () -> Unit,
   onDelete: () -> Unit,
   onSendToList: () -> Unit,
   onSendToChats: () -> Unit
 ) {
   Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-    val preview = template.body.ifBlank { stringResource(R.string.QuickSend__image) }
+    val preview = template.body.ifBlank {
+      stringResource(R.string.QuickSend__image_count, template.imageCount)
+    }
     Text(
       text = preview,
       color = MaterialTheme.colorScheme.onSurface,
       maxLines = 3,
       overflow = TextOverflow.Ellipsis
     )
-    if (template.hasImage && template.body.isNotBlank()) {
+    if (template.imageCount > 0 && template.body.isNotBlank()) {
       Text(
-        text = stringResource(R.string.QuickSend__includes_image),
+        text = stringResource(R.string.QuickSend__image_count, template.imageCount),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium
       )
     }
     Row {
-      TextButton(onClick = onEdit) { Text(stringResource(R.string.QuickSend__edit)) }
       TextButton(onClick = onSendToList) { Text(stringResource(R.string.QuickSend__send_to_list)) }
       TextButton(onClick = onSendToChats) { Text(stringResource(R.string.QuickSend__pick_chats)) }
       TextButton(onClick = onDelete) { Text(stringResource(R.string.QuickSend__delete), color = MaterialTheme.colorScheme.error) }

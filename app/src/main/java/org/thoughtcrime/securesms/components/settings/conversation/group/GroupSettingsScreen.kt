@@ -46,6 +46,7 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.BlockR
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBar
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBarState
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ChatColorAndWallpaperRow
+import org.thoughtcrime.securesms.components.settings.conversation.shared.QuickSendListRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationHeader
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationSettingsScaffold
 import org.thoughtcrime.securesms.components.settings.conversation.shared.DeleteChatRow
@@ -180,6 +181,10 @@ fun GroupSettingsScreen(
 
     item {
       ChatColorAndWallpaperRow(onClick = { onEvent(GroupSettingsEvent.ChatColorAndWallpaperClicked) })
+    }
+
+    item {
+      QuickSendListRow(onClick = { onEvent(GroupSettingsEvent.QuickSendListClicked) })
     }
 
     item {

@@ -150,6 +150,7 @@ import org.thoughtcrime.securesms.main.Material3OnScrollHelperBinder;
 import org.thoughtcrime.securesms.notifications.MarkReadReceiver;
 import org.thoughtcrime.securesms.profiles.manage.username.UsernameEditFragment;
 import org.thoughtcrime.securesms.ratelimit.RecaptchaProofBottomSheetFragment;
+import org.thoughtcrime.securesms.quicksends.AddToQuickSendListActivity;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.search.InboxSearch;
 import org.thoughtcrime.securesms.search.MessageResult;
@@ -1427,6 +1428,13 @@ public class ConversationListFragment extends MainFragment implements Conversati
     activeAdapter = null;
   }
 
+  private static boolean canAddChatToQuickSend(@NonNull Recipient recipient) {
+    if (recipient.isReleaseNotes()) {
+      return false;
+    }
+    return recipient.isPushGroup() || recipient.isIndividual();
+  }
+
   private boolean showConversationContextMenu(@NonNull Conversation conversation, @NonNull View view, boolean isFromSearch) {
     return showConversationContextMenu(conversation, view, isFromSearch, false);
   }
@@ -1475,7 +1483,8 @@ public class ConversationListFragment extends MainFragment implements Conversati
         canRemoveFromFolder,
         conversation.getThreadRecord().getRecipient().resolve().isActiveGroup(),
         SignalStore.labs().getIncognito(),
-        !browseSurface
+        !browseSurface,
+        canAddChatToQuickSend(conversation.getThreadRecord().getRecipient().resolve())
     );
 
     List<ActionItem> items = ConversationContextMenuActions.INSTANCE.buildItems(
@@ -1502,6 +1511,12 @@ public class ConversationListFragment extends MainFragment implements Conversati
           @Override public void onUnarchive() { handleUnarchive(id); }
           @Override public void onDelete() {
             handleDelete(id, conversation.getThreadRecord().getRecipient().resolve().isActiveGroup());
+          }
+          @Override public void onAddToQuickSendList() {
+            startActivity(AddToQuickSendListActivity.Companion.intent(
+                requireContext(),
+                conversation.getThreadRecord().getRecipient().getId()
+            ));
           }
         }
     );

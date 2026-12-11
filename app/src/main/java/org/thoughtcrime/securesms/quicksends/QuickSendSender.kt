@@ -9,6 +9,7 @@ import android.content.Context
 import android.net.Uri
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.QuickSendTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
@@ -29,20 +30,20 @@ import java.util.concurrent.TimeUnit
 internal object QuickSendSender {
 
   private val TAG = Log.tag(QuickSendSender::class.java)
-  private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+  private const val MAX_IMAGE_BYTES = 32 * 1024 * 1024
 
-  data class Payload(val body: String, val bodyRanges: BodyRangeList?, val image: ByteArray?)
+  data class Payload(val body: String, val bodyRanges: BodyRangeList?, val media: List<QuickSendTable.MediaPart>)
 
   fun payloadFromMessage(context: Context, record: MessageRecord): Payload {
-    val image = if (record is MmsMessageRecord) {
-      firstImageBytes(context, record)
+    val media = if (record is MmsMessageRecord) {
+      imageParts(context, record)
     } else {
-      null
+      emptyList()
     }
-    return Payload(record.body ?: "", record.messageRanges, image)
+    return Payload(record.body ?: "", record.messageRanges, media)
   }
 
-  fun payloadFromTemplate(body: String, bodyRanges: ByteArray?, image: ByteArray?): Payload {
+  fun payloadFromTemplate(body: String, bodyRanges: ByteArray?, media: List<QuickSendTable.MediaPart>): Payload {
     val ranges = bodyRanges?.let { encoded ->
       try {
         BodyRangeList.ADAPTER.decode(encoded)
@@ -51,7 +52,7 @@ internal object QuickSendSender {
         null
       }
     }
-    return Payload(body, ranges, image)
+    return Payload(body, ranges, media)
   }
 
   fun encodeRanges(ranges: BodyRangeList?): ByteArray? {
@@ -69,7 +70,7 @@ internal object QuickSendSender {
     if (chats.isEmpty()) {
       return 0
     }
-    if (payload.body.isBlank() && payload.image == null) {
+    if (payload.body.isBlank() && payload.media.isEmpty()) {
       return 0
     }
     if (skipSafetyNumberPrompt) {
@@ -91,8 +92,7 @@ internal object QuickSendSender {
   }
 
   private fun outgoing(context: Context, recipient: Recipient, payload: Payload, expiresIn: Long): OutgoingMessage {
-    val image = payload.image
-    if (image == null || image.isEmpty()) {
+    if (payload.media.isEmpty()) {
       return OutgoingMessage.text(
         threadRecipient = recipient,
         body = payload.body,
@@ -100,12 +100,15 @@ internal object QuickSendSender {
         bodyRanges = payload.bodyRanges
       )
     }
-    val uri = AppDependencies.blobs
-      .forData(image)
-      .withMimeType(MediaUtil.IMAGE_JPEG)
-      .createForSingleSessionInMemory()
     val deck = SlideDeck()
-    deck.addSlide(ImageSlide(context, uri, image.size.toLong(), 0, 0, null))
+    payload.media.forEach { part ->
+      val type = part.contentType.ifBlank { MediaUtil.IMAGE_JPEG }
+      val uri = AppDependencies.blobs
+        .forData(part.bytes)
+        .withMimeType(type)
+        .createForSingleSessionInMemory()
+      deck.addSlide(ImageSlide(context, uri, type, part.bytes.size.toLong(), 0, 0, false, null, null))
+    }
     return OutgoingMessage(
       recipient = recipient,
       slideDeck = deck,
@@ -117,16 +120,28 @@ internal object QuickSendSender {
     )
   }
 
-  private fun firstImageBytes(context: Context, record: MmsMessageRecord): ByteArray? {
-    val slide = record.slideDeck.slides.firstOrNull { it.hasImage() } ?: return null
-    val uri: Uri = slide.uri ?: return null
+  private fun imageParts(context: Context, record: MmsMessageRecord): List<QuickSendTable.MediaPart> {
+    val parts = mutableListOf<QuickSendTable.MediaPart>()
+    for (slide in record.slideDeck.slides) {
+      if (!slide.hasImage()) {
+        continue
+      }
+      val uri: Uri = slide.uri ?: continue
+      val bytes = readBytes(context, uri) ?: continue
+      val type = slide.contentType?.takeIf { it.isNotBlank() } ?: MediaUtil.IMAGE_JPEG
+      parts += QuickSendTable.MediaPart(type, bytes)
+    }
+    return parts
+  }
+
+  private fun readBytes(context: Context, uri: Uri): ByteArray? {
     return try {
       context.contentResolver.openInputStream(uri)?.use { input ->
         val bytes = input.readBytes()
         if (bytes.size > MAX_IMAGE_BYTES) null else bytes
       }
     } catch (e: Exception) {
-      Log.w(TAG, "Could not copy the message image", e)
+      Log.w(TAG, "Could not copy a message image", e)
       null
     }
   }

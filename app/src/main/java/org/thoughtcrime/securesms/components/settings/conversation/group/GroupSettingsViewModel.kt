@@ -185,6 +185,7 @@ class GroupSettingsViewModel(
       }
 
       GroupSettingsEvent.ChatColorAndWallpaperClicked -> _actions.send(ConversationSettingsAction.OpenChatWallpaper(state.recipient.id))
+      GroupSettingsEvent.QuickSendListClicked -> _actions.send(ConversationSettingsAction.OpenQuickSendLists(state.recipient.id))
 
       GroupSettingsEvent.SoundsAndNotificationsClicked -> {
         _actions.send(ConversationSettingsAction.NavigateToSoundsAndNotifications(state.recipient.id))

@@ -1,0 +1,3 @@
+- Add a group or direct chat to a quick-send list from the chat long-press menu or from chat settings.
+- The add-to-list chat picker is searchable and shows each chat's photo.
+- Save a message you already sent. Sending it again includes the same images.

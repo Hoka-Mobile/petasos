@@ -81,6 +81,7 @@ import org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 import org.thoughtcrime.securesms.verify.VerifyIdentityActivity
+import org.thoughtcrime.securesms.quicksends.AddToQuickSendListActivity
 import org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity
 
 private val TAG = Log.tag(ConversationSettingsFragment::class)
@@ -399,6 +400,9 @@ class ConversationSettingsFragment : ComposeFragment() {
       }
       is ConversationSettingsAction.OpenChatWallpaper -> {
         startActivity(ChatWallpaperActivity.createIntent(requireContext(), action.recipientId))
+      }
+      is ConversationSettingsAction.OpenQuickSendLists -> {
+        startActivity(AddToQuickSendListActivity.intent(requireContext(), action.recipientId))
       }
       is ConversationSettingsAction.NavigateToSoundsAndNotifications -> {
         val directions = ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToSoundsAndNotificationsSettingsFragment(action.recipientId)

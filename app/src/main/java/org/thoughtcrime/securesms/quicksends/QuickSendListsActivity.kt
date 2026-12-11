@@ -13,18 +13,21 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.core.ui.compose.SignalIcons
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -109,19 +113,17 @@ private fun QuickSendListsScreen(onBack: () -> Unit) {
       } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
           items(lists, key = { it.id }) { list ->
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable { openListId = list.id }
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-              Text(text = list.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
-              Text(
-                text = stringResource(R.string.QuickSend__chat_count, list.chatCount),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-              )
-            }
+            ListItem(
+              headlineContent = { Text(list.name, color = MaterialTheme.colorScheme.onSurface) },
+              supportingContent = {
+                Text(
+                  stringResource(R.string.QuickSend__chat_count, list.chatCount),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              },
+              colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+              modifier = Modifier.clickable { openListId = list.id }
+            )
           }
         }
       }
@@ -177,6 +179,7 @@ private fun ListMembersScreen(
   val table = SignalDatabase.quickSends
   val summary = remember(listId, generation) { table.lists().firstOrNull { it.id == listId } }
   var selected by remember(listId, generation) { mutableStateOf(table.members(listId).toSet()) }
+  var query by remember { mutableStateOf("") }
   var renameOpen by remember { mutableStateOf(false) }
   var deleteOpen by remember { mutableStateOf(false) }
   var draftName by remember(summary?.name) { mutableStateOf(summary?.name.orEmpty()) }
@@ -184,6 +187,8 @@ private fun ListMembersScreen(
     val known = (table.members(listId) + table.conversationChats()).distinct()
     known.map { Recipient.resolved(it) }.filter { QuickSendSender.isListChat(it) }
   }
+  val visible = chats.filter { it.getDisplayName(context).contains(query, ignoreCase = true) }
+  val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
 
   BackHandler(onBack = onBack)
 
@@ -208,32 +213,41 @@ private fun ListMembersScreen(
         Text(
           text = stringResource(R.string.QuickSend__members_help),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(16.dp)
+          modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
         )
       }
-      items(chats, key = { it.id.toLong() }) { recipient ->
+      item {
+        OutlinedTextField(
+          value = query,
+          onValueChange = { query = it },
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+          singleLine = true,
+          shape = RoundedCornerShape(28.dp),
+          placeholder = { Text(stringResource(R.string.QuickSend__search_chats)) }
+        )
+      }
+      items(visible, key = { it.id.toLong() }) { recipient ->
         val checked = recipient.id in selected
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-              selected = if (checked) selected - recipient.id else selected + recipient.id
-              table.setMembers(listId, selected)
-              onChanged()
-            }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Checkbox(checked = checked, onCheckedChange = null)
-          Column(modifier = Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.Center) {
-            Text(text = recipient.getDisplayName(context), color = MaterialTheme.colorScheme.onSurface)
+        ListItem(
+          headlineContent = { Text(recipient.getDisplayName(context), color = MaterialTheme.colorScheme.onSurface) },
+          supportingContent = {
             Text(
-              text = if (recipient.isPushGroup) stringResource(R.string.QuickSend__group) else stringResource(R.string.QuickSend__direct),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              style = MaterialTheme.typography.bodyMedium
+              if (recipient.isPushGroup) stringResource(R.string.QuickSend__group) else stringResource(R.string.QuickSend__direct),
+              color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+          },
+          leadingContent = {
+            AvatarImage(recipient = recipient, modifier = Modifier.size(40.dp), contentDescription = null)
+          },
+          trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+          colors = colors,
+          modifier = Modifier.clickable {
+            val next = if (checked) selected - recipient.id else selected + recipient.id
+            selected = next
+            table.setMembers(listId, next)
+            onChanged()
           }
-        }
+        )
       }
     }
   }

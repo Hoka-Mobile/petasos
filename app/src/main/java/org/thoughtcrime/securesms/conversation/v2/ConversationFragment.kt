@@ -237,6 +237,7 @@ import org.thoughtcrime.securesms.conversation.MessageStyler.getStyling
 import org.thoughtcrime.securesms.conversation.PinnedMessagesBottomSheet
 import org.thoughtcrime.securesms.conversation.ReactionAction
 import org.thoughtcrime.securesms.quicksends.QuickSendPickerActivity
+import org.thoughtcrime.securesms.quicksends.QuickSendSender
 import org.thoughtcrime.securesms.conversation.ReenableScheduledMessagesDialogFragment
 import org.thoughtcrime.securesms.conversation.ScheduleMessageContextMenu
 import org.thoughtcrime.securesms.conversation.ScheduleMessageDialogCallback
@@ -5157,6 +5158,35 @@ class ConversationFragment :
     }
   }
 
+  private fun saveOutgoingMessage(conversationMessage: ConversationMessage) {
+    val appContext = requireContext().applicationContext
+    val record = conversationMessage.messageRecord
+    if (!record.isOutgoing || record.isViewOnce) {
+      return
+    }
+    viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.IO) {
+      val payload = QuickSendSender.payloadFromMessage(appContext, record)
+      if (payload.body.isBlank() && payload.media.isEmpty()) {
+        withContext(Dispatchers.Main) {
+          if (isAdded) {
+            Toast.makeText(requireContext(), R.string.QuickSend__nothing_to_send, Toast.LENGTH_SHORT).show()
+          }
+        }
+        return@launch
+      }
+      SignalDatabase.quickSends.saveTemplate(
+        body = payload.body,
+        bodyRanges = QuickSendSender.encodeRanges(payload.bodyRanges),
+        media = payload.media
+      )
+      withContext(Dispatchers.Main) {
+        if (isAdded) {
+          Toast.makeText(requireContext(), R.string.QuickSend__saved, Toast.LENGTH_SHORT).show()
+        }
+      }
+    }
+  }
+
   private inner class ReactionsToolbarListener(
     private val conversationMessage: ConversationMessage
   ) {
@@ -5180,6 +5210,7 @@ class ConversationFragment :
         ReactionAction.SEND_TO_LIST -> {
           startActivity(QuickSendPickerActivity.forMessage(requireContext(), conversationMessage.messageRecord.id))
         }
+        ReactionAction.SAVE_MESSAGE -> saveOutgoingMessage(conversationMessage)
       }
     }
   }

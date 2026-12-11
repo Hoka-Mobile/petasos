@@ -1,0 +1,10 @@
+version: 8.36.3-13
+date: 2026-12-12
+tag: v8.36.3-13
+highlights: stable-8.36.3-13
+
+topic: quick send
+Add a group or direct chat to a list from the long-press menu or from chat settings. The chat picker is searchable and shows photos.
+
+topic: my messages
+Save a message you already sent. Sending it again includes the same images.

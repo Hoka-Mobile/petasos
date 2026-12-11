@@ -33,7 +33,8 @@ object ConversationContextMenuActions {
     val canRemoveFromFolder: Boolean,
     val isActiveGroup: Boolean,
     val incognitoEnabled: Boolean,
-    val allowSelect: Boolean = true
+    val allowSelect: Boolean = true,
+    val canAddToQuickSend: Boolean = false
   )
 
   interface Callbacks {
@@ -50,6 +51,7 @@ object ConversationContextMenuActions {
     fun onArchive()
     fun onUnarchive()
     fun onDelete()
+    fun onAddToQuickSendList()
   }
 
   @VisibleForTesting
@@ -146,6 +148,15 @@ object ConversationContextMenuActions {
           ) { callbacks.onRemoveFromFolder() }
         )
       }
+    }
+
+    if (snapshot.canAddToQuickSend) {
+      items.add(
+        ActionItem(
+          R.drawable.symbol_folder_add,
+          resources.getString(R.string.QuickSend__add_to_list)
+        ) { callbacks.onAddToQuickSendList() }
+      )
     }
 
     items.add(

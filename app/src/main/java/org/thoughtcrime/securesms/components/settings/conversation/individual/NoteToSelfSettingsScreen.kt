@@ -16,6 +16,7 @@ import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBar
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBarState
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ChatColorAndWallpaperRow
+import org.thoughtcrime.securesms.components.settings.conversation.shared.QuickSendListRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationHeader
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationSettingsScaffold
 import org.thoughtcrime.securesms.components.settings.conversation.shared.DisappearingMessagesRow
@@ -92,6 +93,10 @@ fun NoteToSelfSettingsScreen(
 
     item {
       ChatColorAndWallpaperRow(onClick = { onEvent(IndividualSettingsEvent.ChatColorAndWallpaperClicked) })
+    }
+
+    item {
+      QuickSendListRow(onClick = { onEvent(IndividualSettingsEvent.QuickSendListClicked) })
     }
 
     if (state.starredMessagesEnabled) {

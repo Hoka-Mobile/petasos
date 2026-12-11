@@ -65,6 +65,7 @@ object ReactionMenu {
     val record = conversationMessage.messageRecord
     if (record.isOutgoing && !record.isUpdate && !record.isRemoteDelete && !record.isViewOnce) {
       add(CoreUiR.drawable.symbol_forward_24, R.string.QuickSend__send_to_list, ReactionAction.SEND_TO_LIST)
+      add(CoreUiR.drawable.symbol_save_android_24, R.string.QuickSend__save_message, ReactionAction.SAVE_MESSAGE)
     }
 
     if (menuState.shouldShowResendAction()) {
