@@ -29,6 +29,11 @@ sealed interface ChatsSettingsEvents {
    */
   data object ChatFoldersClicked : ChatsSettingsEvents
 
+  /**
+   * User tapped the row that creates quick-send lists.
+   */
+  data object QuickSendListsClicked : ChatsSettingsEvents
+
   /** User opened Story privacy from the Chats settings section. */
 
   /**

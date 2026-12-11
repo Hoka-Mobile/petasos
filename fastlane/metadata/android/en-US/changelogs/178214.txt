@@ -1,0 +1,2 @@
+- Quick send lists in chat settings. Long-press a message you sent, choose one or more lists, confirm the chat count, and it is sent to those chats.
+- My messages, on the notes tab, keeps a formatted message and image until you edit or delete it. Send it to a list or pick chats by hand.

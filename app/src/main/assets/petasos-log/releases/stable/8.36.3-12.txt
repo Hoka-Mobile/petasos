@@ -1,0 +1,10 @@
+version: 8.36.3-12
+date: 2026-12-12
+tag: v8.36.3-12
+highlights: stable-8.36.3-12
+
+topic: quick send
+Chat settings can hold named lists of group chats and direct chats. Long-press a message you sent to send it to one or more lists after a count warning.
+
+topic: my messages
+The notes tab keeps messages you compose and images you edit. Send one to a quick-send list, or pick chats by hand.

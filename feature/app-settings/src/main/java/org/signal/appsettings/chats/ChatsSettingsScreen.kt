@@ -50,6 +50,7 @@ object ChatsSettingsTestTags {
   const val ROW_CHAT_LIST_DMS_AND_GROUPS = "row-chat-list-dms-and-groups"
   const val ROW_CHAT_LIST_FOLDERS = "row-chat-list-folders"
   const val ROW_CHAT_FOLDERS = "row-chat-folders"
+  const val ROW_QUICK_SEND_LISTS = "row-quick-send-lists"
   const val ROW_EXPORT_CHAT_HISTORY = "row-export-chat-history"
   const val ROW_EXPORT_PROGRESS = "row-export-progress"
   const val ROW_USE_SYSTEM_EMOJI = "row-use-system-emoji"
@@ -228,6 +229,16 @@ fun ChatsSettingsScreen(
             onClick = { onEvent(ChatsSettingsEvents.ChatFoldersClicked) }
           )
         }
+      }
+
+      item {
+        Rows.TextRow(
+          modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_QUICK_SEND_LISTS),
+          text = stringResource(R.string.ChatsSettingsFragment__quick_send_lists),
+          label = stringResource(R.string.ChatsSettingsFragment__quick_send_lists_summary),
+          enabled = state.isRegisteredAndUpToDate(),
+          onClick = { onEvent(ChatsSettingsEvents.QuickSendListsClicked) }
+        )
       }
 
       item {

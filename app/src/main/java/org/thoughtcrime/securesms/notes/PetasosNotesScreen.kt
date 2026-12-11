@@ -61,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.signal.core.ui.compose.SignalIcons
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.quicksends.MyMessagesActivity
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.notes.PetasosNotesRepository.PickerEntry
 import org.thoughtcrime.securesms.notes.PetasosNotesViewModel.EditorState
@@ -201,6 +203,28 @@ private fun NotesListScreen(
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+      item(key = "my-messages") {
+        val context = LocalContext.current
+        ElevatedCard(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { context.startActivity(MyMessagesActivity.intent(context)) }
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+              text = stringResource(R.string.QuickSend__my_messages),
+              color = MaterialTheme.colorScheme.onSurface,
+              style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+              text = stringResource(R.string.QuickSend__my_messages_summary),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              style = MaterialTheme.typography.bodyMedium
+            )
+          }
+        }
+      }
+
       item(key = "search") {
         OutlinedTextField(
           value = state.query,

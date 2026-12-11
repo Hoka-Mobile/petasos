@@ -193,6 +193,7 @@ import org.thoughtcrime.securesms.database.helpers.migration.V334_AddPetasosNote
 import org.thoughtcrime.securesms.database.helpers.migration.V335_AddPetasosChatCaptureTables
 import org.thoughtcrime.securesms.database.helpers.migration.V336_AddPetasosChatCaptureUpdateColumn
 import org.thoughtcrime.securesms.database.helpers.migration.V337_AddNotificationProfileKeywords
+import org.thoughtcrime.securesms.database.helpers.migration.V338_AddQuickSendAndMyMessages
 import org.thoughtcrime.securesms.database.SQLiteDatabase as SignalSqliteDatabase
 
 /**
@@ -389,10 +390,11 @@ object SignalDatabaseMigrations {
     334 to V334_AddPetasosNotesTables, // PETASOS: on-device notes
     335 to V335_AddPetasosChatCaptureTables, // PETASOS: local chat captures
     336 to V336_AddPetasosChatCaptureUpdateColumn, // PETASOS: captured update-event rows
-    337 to V337_AddNotificationProfileKeywords // PETASOS: group keyword alerts on a notification profile
+    337 to V337_AddNotificationProfileKeywords, // PETASOS: group keyword alerts on a notification profile
+    338 to V338_AddQuickSendAndMyMessages // PETASOS: quick-send lists and saved messages
   )
 
-  const val DATABASE_VERSION = 337
+  const val DATABASE_VERSION = 338
 
   // MOLLY: Optional additional migrations specific to Molly
   private val extraMigrations: List<Pair<Int, SignalDatabaseMigration>> = listOf(

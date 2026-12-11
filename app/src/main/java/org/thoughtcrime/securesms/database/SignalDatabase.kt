@@ -82,6 +82,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
   val carelessWhisperProbeTable: CarelessWhisperProbeTable = CarelessWhisperProbeTable(context, this)
   val petasosNotesTable: PetasosNotesTable = PetasosNotesTable(context, this) // PETASOS: on-device notes
   val petasosChatCaptureTable: PetasosChatCaptureTable = PetasosChatCaptureTable(context, this) // PETASOS: local chat captures
+  val quickSendTable: QuickSendTable = QuickSendTable(context, this) // PETASOS: quick-send lists and saved messages
 
   override fun onOpen(db: net.zetetic.database.sqlcipher.SQLiteDatabase) {
     db.setForeignKeyConstraintsEnabled(true)
@@ -147,6 +148,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     db.execSQL(CarelessWhisperProbeTable.CREATE_TABLE)
     executeStatements(db, PetasosNotesTable.CREATE_TABLES) // PETASOS: on-device notes
     executeStatements(db, PetasosChatCaptureTable.CREATE_TABLES) // PETASOS: local chat captures
+    executeStatements(db, QuickSendTable.CREATE_TABLES) // PETASOS: quick-send lists and saved messages
 
     executeStatements(db, RecipientTable.CREATE_INDEXS)
     executeStatements(db, MessageTable.CREATE_INDEXS)
@@ -468,6 +470,12 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     @get:JvmName("petasosChatCaptures")
     val petasosChatCaptures: PetasosChatCaptureTable
       get() = instance!!.petasosChatCaptureTable
+
+    /** PETASOS: quick-send lists and saved message templates. */
+    @get:JvmStatic
+    @get:JvmName("quickSends")
+    val quickSends: QuickSendTable
+      get() = instance!!.quickSendTable
 
     @get:JvmStatic
     @get:JvmName("notificationProfiles")

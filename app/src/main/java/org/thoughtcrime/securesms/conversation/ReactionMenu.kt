@@ -62,6 +62,11 @@ object ReactionMenu {
       add(CoreUiR.drawable.symbol_forward_24, R.string.conversation_selection__menu_forward, ReactionAction.FORWARD)
     }
 
+    val record = conversationMessage.messageRecord
+    if (record.isOutgoing && !record.isUpdate && !record.isRemoteDelete && !record.isViewOnce) {
+      add(CoreUiR.drawable.symbol_forward_24, R.string.QuickSend__send_to_list, ReactionAction.SEND_TO_LIST)
+    }
+
     if (menuState.shouldShowResendAction()) {
       add(CoreUiR.drawable.symbol_refresh_24, R.string.conversation_selection__menu_resend_message, ReactionAction.RESEND)
     }

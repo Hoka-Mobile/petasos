@@ -49,4 +49,6 @@
     <string name="CollieUpdates__open_official_release">View the official release in your browser</string>
     <string name="CollieUpdates__check_failed">The last update check failed. Try again when you can connect.</string>
     <string name="preferences_network__check_connection">Check connection</string>
+    <string name="ChatsSettingsFragment__quick_send_lists">Quick send lists</string>
+    <string name="ChatsSettingsFragment__quick_send_lists_summary">Name a list and choose the group chats and direct chats on it</string>
 </resources>
