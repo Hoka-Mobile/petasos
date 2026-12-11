@@ -1,0 +1,2 @@
+- Notification profiles can list group keywords that still notify when a chat is muted or not on the profile.
+- The search bar has a help icon explaining DMs, Groups, Last 24 hours, @person, and #group.

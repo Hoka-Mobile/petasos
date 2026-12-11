@@ -21,6 +21,7 @@ import org.signal.appsettings.routes.navigateTo
 import org.signal.core.ui.compose.EventDrivenViewModel
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.components.settings.app.notifications.profiles.NotificationProfileEdits
+import org.thoughtcrime.securesms.notifications.profiles.NotificationProfile
 
 /**
  * Drives [NotificationProfileDetailsScreen].
@@ -77,6 +78,11 @@ class NotificationProfileDetailsViewModel(
       NotificationProfileDetailsEvent.ScheduleClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.NotificationsRoute.EditSchedule(profileId, createMode = false))
       is NotificationProfileDetailsEvent.AllowAllCallsToggled -> NotificationProfileEdits.setAllowAllCalls(profileId, event.enabled)
       is NotificationProfileDetailsEvent.NotifyForAllMentionsToggled -> NotificationProfileEdits.setAllowAllMentions(profileId, event.enabled)
+      NotificationProfileDetailsEvent.KeywordsClicked -> _state.update { it.copy(dialog = NotificationProfileDetailsState.Dialog.EditKeywords) }
+      is NotificationProfileDetailsEvent.KeywordsSaved -> {
+        NotificationProfileEdits.setKeywords(profileId, NotificationProfile.parseKeywords(event.keywords))
+        _state.update { it.copy(dialog = NotificationProfileDetailsState.Dialog.None) }
+      }
       NotificationProfileDetailsEvent.DeleteClicked -> _state.update { it.copy(dialog = NotificationProfileDetailsState.Dialog.ConfirmDelete) }
       NotificationProfileDetailsEvent.DeleteConfirmed -> {
         _state.update { it.copy(dialog = NotificationProfileDetailsState.Dialog.None) }

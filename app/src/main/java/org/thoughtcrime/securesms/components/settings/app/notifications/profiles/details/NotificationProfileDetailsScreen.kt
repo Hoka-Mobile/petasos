@@ -8,10 +8,18 @@ package org.thoughtcrime.securesms.components.settings.app.notifications.profile
 import android.text.format.DateFormat
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +66,7 @@ object NotificationProfileDetailsTestTags {
   const val ROW_SCHEDULE = "row-schedule"
   const val ROW_ALLOW_ALL_CALLS = "row-allow-all-calls"
   const val ROW_NOTIFY_FOR_ALL_MENTIONS = "row-notify-for-all-mentions"
+  const val ROW_GROUP_KEYWORDS = "row-group-keywords"
   const val ROW_DELETE = "row-delete"
   const val BUTTON_EDIT = "button-edit"
   const val MEMBER_PREFIX = "member-"
@@ -195,6 +204,21 @@ fun NotificationProfileDetailsScreen(
         )
       }
 
+      item(key = "group-keywords") {
+        Rows.TextRow(
+          text = if (profile.keywords.isEmpty()) {
+            stringResource(R.string.NotificationProfileDetails__group_keywords)
+          } else {
+            profile.keywords.joinToString(", ")
+          },
+          label = stringResource(R.string.NotificationProfileDetails__group_keywords_summary),
+          onClick = { onEvent(NotificationProfileDetailsEvent.KeywordsClicked) },
+          modifier = Modifier
+            .animateItem()
+            .testTag(NotificationProfileDetailsTestTags.ROW_GROUP_KEYWORDS)
+        )
+      }
+
       item(key = "divider-delete") { Dividers.Default(modifier = Modifier.animateItem()) }
 
       item(key = "delete") {
@@ -225,7 +249,50 @@ fun NotificationProfileDetailsScreen(
         onDismissRequest = { onEvent(NotificationProfileDetailsEvent.DialogDismissed) }
       )
     }
+    NotificationProfileDetailsState.Dialog.EditKeywords -> {
+      val profile = state.profile
+      if (profile != null) {
+        KeywordEditorDialog(
+          initial = profile.keywords.joinToString(", "),
+          onSave = { onEvent(NotificationProfileDetailsEvent.KeywordsSaved(it)) },
+          onDismiss = { onEvent(NotificationProfileDetailsEvent.DialogDismissed) }
+        )
+      }
+    }
   }
+}
+
+@Composable
+private fun KeywordEditorDialog(
+  initial: String,
+  onSave: (String) -> Unit,
+  onDismiss: () -> Unit
+) {
+  var draft by remember(initial) { mutableStateOf(initial) }
+  val scheme = MaterialTheme.colorScheme
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(text = stringResource(R.string.NotificationProfileDetails__group_keywords), color = scheme.onSurface) },
+    text = {
+      OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it },
+        label = { Text(text = stringResource(R.string.NotificationProfileDetails__group_keywords_hint), color = scheme.onSurfaceVariant) },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+        singleLine = false
+      )
+    },
+    confirmButton = {
+      TextButton(onClick = { onSave(draft) }) {
+        Text(text = stringResource(R.string.NotificationProfileDetails__save))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(text = stringResource(android.R.string.cancel))
+      }
+    }
+  )
 }
 
 @Composable

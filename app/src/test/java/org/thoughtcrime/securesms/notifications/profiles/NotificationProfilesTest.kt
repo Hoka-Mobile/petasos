@@ -2,7 +2,9 @@ package org.thoughtcrime.securesms.notifications.profiles
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -176,5 +178,15 @@ class NotificationProfilesTest {
     val schedule = NotificationProfileSchedule(id = 3L, enabled = true, start = 2200, end = 1000, daysEnabled = DayOfWeek.entries.toSet())
     val profiles = listOf(first.copy(schedule = schedule))
     assertThat(NotificationProfiles.getActiveProfile(profiles, sunday9am.toMillis(ZoneOffset.UTC), utc), "active profile is null").isNull()
+  }
+
+  @Test
+  fun `group keywords match the body without regard to case and ignore blanks`() {
+    val profile = first.copy(keywords = NotificationProfile.parseKeywords(" alert, Alert\nping "))
+
+    assertThat(profile.keywords).isEqualTo(listOf("alert", "ping"))
+    assertThat(profile.matchesKeyword("Please ALERT the group")).isTrue()
+    assertThat(profile.matchesKeyword("no match")).isFalse()
+    assertThat(profile.matchesKeyword("")).isFalse()
   }
 }

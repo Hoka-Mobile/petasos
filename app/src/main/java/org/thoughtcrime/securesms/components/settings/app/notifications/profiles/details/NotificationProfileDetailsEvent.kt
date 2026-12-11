@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.components.settings.app.notifications.profiles.details
 
 import org.signal.core.models.recipients.RecipientId
+import org.thoughtcrime.securesms.notifications.profiles.NotificationProfile
 
 /**
  * Reminder that these events are logged, so don't include anything sensitive in the toString.
@@ -41,6 +42,16 @@ sealed interface NotificationProfileDetailsEvent {
 
   /** The user flipped the "Notify for all mentions" toggle. */
   data class NotifyForAllMentionsToggled(val enabled: Boolean) : NotificationProfileDetailsEvent
+
+  /** The user tapped the group keyword row. */
+  data object KeywordsClicked : NotificationProfileDetailsEvent
+
+  /**
+   * The user saved the keyword list. The words are omitted from logs.
+   */
+  data class KeywordsSaved(val keywords: String) : NotificationProfileDetailsEvent {
+    override fun toString(): String = "KeywordsSaved(count=${NotificationProfile.parseKeywords(keywords).size})"
+  }
 
   /** The user tapped "Delete profile". */
   data object DeleteClicked : NotificationProfileDetailsEvent

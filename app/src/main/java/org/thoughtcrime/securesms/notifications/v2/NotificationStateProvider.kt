@@ -177,7 +177,9 @@ object NotificationStateProvider {
 
     fun includeMessage(notificationProfile: NotificationProfile?): MessageInclusion {
       return if (isUnreadIncoming || isUnreadNoteToSelf || stickyThread || isNotifiableGroupStoryMessage || isIncomingMissedCall) {
-        if (threadRecipient.isMuted && !breaksThroughMute()) {
+        if (keywordNotifies(notificationProfile)) {
+          MessageInclusion.INCLUDE
+        } else if (threadRecipient.isMuted && !breaksThroughMute()) {
           MessageInclusion.MUTE_FILTERED
         } else if (notificationProfile != null && !notificationProfile.isRecipientAllowed(threadRecipient.id) && !(notificationProfile.allowAllMentions && messageRecord.hasGroupQuoteOrSelfMention())) {
           MessageInclusion.PROFILE_FILTERED
@@ -187,6 +189,14 @@ object NotificationStateProvider {
       } else {
         MessageInclusion.EXCLUDE
       }
+    }
+
+    private fun keywordNotifies(notificationProfile: NotificationProfile?): Boolean {
+      return notificationProfile != null &&
+        threadRecipient.isGroup &&
+        !messageRecord.isUpdate &&
+        !isIncomingMissedCall &&
+        notificationProfile.matchesKeyword(messageRecord.body)
     }
 
     private fun breaksThroughMute(): Boolean {

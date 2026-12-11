@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -333,6 +335,7 @@ private fun SearchToolbar(
   modifier: Modifier = Modifier
 ) {
   val focusRequester = remember { FocusRequester() }
+  var helpOpen by remember { mutableStateOf(false) }
 
   Column(
     modifier = modifier
@@ -354,7 +357,16 @@ private fun SearchToolbar(
         }
       },
       trailingIcon = {
-        Row {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            imageVector = ImageVector.vectorResource(R.drawable.symbol_info_compact_16),
+            contentDescription = stringResource(R.string.InboxSearch__help_content_description),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+              .size(32.dp)
+              .clickable { helpOpen = true }
+              .padding(8.dp)
+          )
           if (state.searchQuery.isNotEmpty()) {
             IconButtons.IconButton(
               onClick = {
@@ -433,6 +445,31 @@ private fun SearchToolbar(
     } else {
       focusRequester.freeFocus()
     }
+  }
+
+  if (helpOpen) {
+    val scheme = MaterialTheme.colorScheme
+    AlertDialog(
+      onDismissRequest = { helpOpen = false },
+      title = {
+        Text(
+          text = stringResource(R.string.InboxSearch__help_title),
+          color = scheme.onSurface
+        )
+      },
+      text = {
+        Text(
+          text = stringResource(R.string.InboxSearch__help_body),
+          color = scheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodyMedium
+        )
+      },
+      confirmButton = {
+        TextButton(onClick = { helpOpen = false }) {
+          Text(text = stringResource(android.R.string.ok), color = scheme.onSurface)
+        }
+      }
+    )
   }
 }
 

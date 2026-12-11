@@ -333,4 +333,11 @@
     <string name="OfflineMaps__incomplete">Download incomplete (%1$d tiles saved). Tap Download to resume.</string>
     <string name="OfflineMaps__graphene_note">Built for GrapheneOS: no Google Maps SDK, encrypted tile storage, in-app OSM routing. Downloads run 6 tiles at once from community OSM mirrors.</string>
     <string name="InboxSearch__last_24_hours">Last 24 hours</string>
+    <string name="InboxSearch__help_content_description">Search help</string>
+    <string name="InboxSearch__help_title">How search works</string>
+    <string name="InboxSearch__help_body">On DMs, results are direct chats and people you can message. On Groups, results are group chats and their messages.\n\nLast 24 hours limits message search to the past day. Turn it off to search all time.\n\n\@person limits messages to that person. #group limits messages to that group. You can use several of each, in any order. Several people mean any of those people, several groups mean any of those groups, and the groups, people, and keyword all have to match.\n\nExample: #examplegroup \@usera \@userb keyword</string>
+    <string name="NotificationProfileDetails__group_keywords">Group keywords</string>
+    <string name="NotificationProfileDetails__group_keywords_summary">Group messages that contain these words still notify you if the chat is muted or not on this profile.</string>
+    <string name="NotificationProfileDetails__group_keywords_hint">Words, separated by commas</string>
+    <string name="NotificationProfileDetails__save">Save</string>
 </resources>

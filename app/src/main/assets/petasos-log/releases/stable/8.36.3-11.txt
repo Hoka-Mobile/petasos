@@ -1,0 +1,10 @@
+version: 8.36.3-11
+date: 2026-12-12
+tag: v8.36.3-11
+highlights: stable-8.36.3-11
+
+topic: notifications
+A notification profile can list keywords. Group messages that contain one still notify you if that chat is muted or not on the profile.
+
+topic: search
+The search bar has a help icon for DMs, Groups, Last 24 hours, @person, and #group.

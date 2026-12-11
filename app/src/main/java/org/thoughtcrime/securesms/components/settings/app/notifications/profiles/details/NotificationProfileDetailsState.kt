@@ -45,6 +45,9 @@ data class NotificationProfileDetailsState(
 
     /** Asks the user to confirm deleting the profile. */
     data object ConfirmDelete : Dialog
+
+    /** Edits the group keywords for this profile. */
+    data object EditKeywords : Dialog
   }
 
   /** Whichever snackbar the screen is showing, if any. */

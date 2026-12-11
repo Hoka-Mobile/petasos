@@ -65,6 +65,7 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
     const val CREATED_AT = "created_at"
     const val ALLOW_ALL_CALLS = "allow_all_calls"
     const val ALLOW_ALL_MENTIONS = "allow_all_mentions"
+    const val KEYWORDS = "keywords"
     const val NOTIFICATION_PROFILE_ID = "notification_profile_id"
     const val DELETED_TIMESTAMP_MS = "deleted_timestamp_ms"
     const val STORAGE_SERVICE_ID = "storage_service_id"
@@ -79,6 +80,7 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
         $CREATED_AT INTEGER NOT NULL,
         $ALLOW_ALL_CALLS INTEGER NOT NULL DEFAULT 0,
         $ALLOW_ALL_MENTIONS INTEGER NOT NULL DEFAULT 0,
+        $KEYWORDS TEXT NOT NULL DEFAULT '',
         $NOTIFICATION_PROFILE_ID TEXT DEFAULT NULL,
         $DELETED_TIMESTAMP_MS INTEGER DEFAULT 0,
         $STORAGE_SERVICE_ID TEXT DEFAULT NULL,
@@ -213,6 +215,7 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
         put(NotificationProfileTable.EMOJI, profile.emoji)
         put(NotificationProfileTable.ALLOW_ALL_CALLS, profile.allowAllCalls.toInt())
         put(NotificationProfileTable.ALLOW_ALL_MENTIONS, profile.allowAllMentions.toInt())
+        put(NotificationProfileTable.KEYWORDS, NotificationProfile.serializeKeywords(profile.keywords))
         put(NotificationProfileTable.STORAGE_SERVICE_ID, Base64.encodeWithPadding(storageServiceId))
         put(NotificationProfileTable.STORAGE_SERVICE_PROTO, storageServiceProto)
         put(NotificationProfileTable.DELETED_TIMESTAMP_MS, profile.deletedTimestampMs)
@@ -438,6 +441,8 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
       .run()
       .readToSingleLong()
 
+    val keptKeywords = getProfile(profileId)?.keywords ?: emptyList()
+
     updateProfile(
       NotificationProfile(
         id = profileId,
@@ -455,6 +460,7 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
           profile.scheduleDaysEnabled.map { it.toLocal() }.toSet()
         ),
         allowedMembers = profile.allowedMembers.mapNotNull { remoteRecipient -> StorageSyncModels.remoteToLocalRecipient(remoteRecipient)?.id }.toSet(),
+        keywords = keptKeywords,
         notificationProfileId = notificationProfileId,
         deletedTimestampMs = profile.deletedAtTimestampMs,
         storageServiceId = StorageId.forNotificationProfile(notificationProfileRecord.id.raw),
@@ -551,6 +557,7 @@ class NotificationProfileTables(context: Context, databaseHelper: SignalDatabase
       createdAt = cursor.requireLong(NotificationProfileTable.CREATED_AT),
       allowAllCalls = cursor.requireBoolean(NotificationProfileTable.ALLOW_ALL_CALLS),
       allowAllMentions = cursor.requireBoolean(NotificationProfileTable.ALLOW_ALL_MENTIONS),
+      keywords = NotificationProfile.deserializeKeywords(cursor.requireString(NotificationProfileTable.KEYWORDS)),
       schedule = getProfileSchedule(profileId),
       allowedMembers = getProfileAllowedMembers(profileId),
       notificationProfileId = NotificationProfileId.from(cursor.requireNonNullString(NotificationProfileTable.NOTIFICATION_PROFILE_ID)),

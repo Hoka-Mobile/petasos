@@ -41,6 +41,10 @@ object NotificationProfileEdits {
     updateProfile(profileId) { it.copy(allowAllMentions = enabled) }
   }
 
+  suspend fun setKeywords(profileId: Long, keywords: List<String>) {
+    updateProfile(profileId) { it.copy(keywords = keywords) }
+  }
+
   private suspend fun updateProfile(profileId: Long, transform: (NotificationProfile) -> NotificationProfile) {
     val profile = withContext(SignalDispatchers.Default) { SignalDatabase.notificationProfiles.getProfile(profileId) } ?: return
     NotificationProfilesRepository().updateProfile(transform(profile)).await()
