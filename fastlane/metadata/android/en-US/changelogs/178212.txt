@@ -1,0 +1,2 @@
+- The small status-bar icon is the Petasos key. The larger notification picture is unchanged.
+- Switching between DMs and Groups while search is open refreshes results without editing the query.

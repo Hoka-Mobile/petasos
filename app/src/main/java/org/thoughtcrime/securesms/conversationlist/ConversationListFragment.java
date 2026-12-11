@@ -1825,6 +1825,16 @@ public class ConversationListFragment extends MainFragment implements Conversati
     chatListBackHandler.setEnabled(false);
   }
 
+  /**
+   * Re-runs the open inbox search against the current DMs or Groups tab.
+   * The query text does not change, so this must not wait for a new query event.
+   */
+  public void refreshSearchForInboxTab() {
+    if (isSearchVisible()) {
+      onSearchQueryUpdated(mainToolbarViewModel.getState().getValue().getSearchQuery());
+    }
+  }
+
   private void onSearchQueryUpdated(@NonNull String query) {
     String trimmed = query.trim();
 

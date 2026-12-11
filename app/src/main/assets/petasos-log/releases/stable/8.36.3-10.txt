@@ -1,0 +1,10 @@
+version: 8.36.3-10
+date: 2026-12-11
+tag: v8.36.3-10
+highlights: stable-8.36.3-10
+
+topic: look
+The small status-bar icon next to the clock is the Petasos key. The larger notification picture is unchanged.
+
+topic: fixes
+Switching between DMs and Groups while search is open refreshes results without editing the query.

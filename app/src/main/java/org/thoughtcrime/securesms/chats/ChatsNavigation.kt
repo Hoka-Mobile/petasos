@@ -104,6 +104,12 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
     conversationListFragment?.setBrowseOverlayActive(overlay)
   }
 
+  // The search query does not change when the chip changes, so ask the list to search again.
+  LaunchedEffect(browseState.tab, searchOpen, conversationListFragment) {
+    if (!searchOpen) return@LaunchedEffect
+    conversationListFragment?.refreshSearchForInboxTab()
+  }
+
   ChatsListWithGroupsMode(
     viewModel = viewModel,
     onOpenGroup = { card ->
