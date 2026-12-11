@@ -1,0 +1,2 @@
+- Opening search from Groups or DMs no longer crashes.
+- Search still uses encrypted messages, the last-24-hours checkbox, DMs-only results, and @name on Groups.

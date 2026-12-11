@@ -1404,10 +1404,16 @@ public class ConversationListFragment extends MainFragment implements Conversati
 
   /** Drops the hidden All-list adapter without destroying the fragment or its menu callbacks. */
   private void detachBrowseOverlayAdapter() {
-    if (list != null && list.getAdapter() != null) {
-      list.setAdapter(null);
-      activeAdapter = null;
+    if (list == null || list.getAdapter() == null) {
+      return;
     }
+    // setAdapter registers this observer only on the default adapter. Dropping the adapter
+    // without unregistering it makes the next search open crash on a second register.
+    if (list.getAdapter() == defaultAdapter) {
+      defaultAdapter.unregisterAdapterDataObserver(snapToTopDataObserver);
+    }
+    list.setAdapter(null);
+    activeAdapter = null;
   }
 
   private boolean showConversationContextMenu(@NonNull Conversation conversation, @NonNull View view, boolean isFromSearch) {

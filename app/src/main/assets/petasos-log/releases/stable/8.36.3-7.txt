@@ -1,0 +1,10 @@
+version: 8.36.3-7
+date: 2026-12-11
+tag: v8.36.3-7
+highlights: stable-8.36.3-7
+
+topic: fixes
+Opening search from Groups or DMs no longer crashes.
+
+topic: look
+Search still uses the last 24 hours, DMs-only results, and @name on Groups.
