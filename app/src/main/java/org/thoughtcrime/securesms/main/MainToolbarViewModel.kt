@@ -15,7 +15,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx3.asFlowable
@@ -24,9 +26,6 @@ import org.signal.core.util.concurrent.SignalDispatchers
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
 import org.thoughtcrime.securesms.calls.log.CallLogFilter
 import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter
-import org.thoughtcrime.securesms.groupsvisual.InboxBrowseTab
-import org.thoughtcrime.securesms.groupsvisual.InboxStyle
-import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.main.setup.StatusLine
 import org.thoughtcrime.securesms.search.InboxMentionLoader
 import org.thoughtcrime.securesms.search.InboxSearch
@@ -77,14 +76,8 @@ class MainToolbarViewModel : ViewModel() {
   }
 
   fun setSearchQuery(query: String) {
-    val current = internalStateFlow.value
-    val keepMention = current.mentionLabel != null && InboxSearch.keepsChosenMention(query, current.mentionLabel)
     internalStateFlow.update {
-      it.copy(
-        searchQuery = query,
-        mentionRecipientId = if (keepMention) it.mentionRecipientId else null,
-        mentionLabel = if (keepMention) it.mentionLabel else null
-      )
+      it.copy(searchQuery = query, mentionRecipientId = null, mentionLabel = null)
     }
 
     viewModelScope.launch {
@@ -95,26 +88,16 @@ class MainToolbarViewModel : ViewModel() {
 
   fun setLimitMessageSearchToDay(limit: Boolean) {
     internalStateFlow.update { it.copy(limitMessageSearchToDay = limit) }
-    val query = internalStateFlow.value.searchQuery
-    viewModelScope.launch {
-      internalEvents.emit(Event.Search.Query(query))
-    }
   }
 
-  fun chooseMention(recipientId: Long, label: String) {
-    val query = "@$label "
-    mentionJob?.cancel()
-    internalStateFlow.update {
-      it.copy(
-        searchQuery = query,
-        mentionRecipientId = recipientId,
-        mentionLabel = label,
-        mentionSuggestions = emptyList()
-      )
-    }
-    viewModelScope.launch {
-      internalEvents.emit(Event.Search.Query(query))
-    }
+  /** Emits whenever the 24-hour checkbox changes, including the current value on subscribe. */
+  fun limitMessageSearchFlowable(): Flowable<Boolean> {
+    return state.map { it.limitMessageSearchToDay }.distinctUntilChanged().asFlowable()
+  }
+
+  fun chooseSuggestion(label: String, marker: Char) {
+    val query = InboxSearch.applySuggestion(internalStateFlow.value.searchQuery, marker, label)
+    setSearchQuery(query)
   }
 
   fun setActionModeCount(count: Int) {
@@ -276,21 +259,27 @@ class MainToolbarViewModel : ViewModel() {
 
   private fun refreshMentionSuggestions(query: String) {
     mentionJob?.cancel()
-    val browse = SignalStore.groupsVisualBrowse
-    val surface = InboxSearch.surface(browse.inboxStyle, browse.inboxTab)
-    val label = internalStateFlow.value.mentionLabel
-    if (browse.inboxStyle != InboxStyle.VISUAL || browse.inboxTab != InboxBrowseTab.GROUPS || !InboxSearch.suggesting(query, surface, label)) {
+    val parsed = InboxSearch.parse(query)
+    val suggest = parsed.suggest
+    if (suggest == null) {
       internalStateFlow.update { it.copy(mentionSuggestions = emptyList()) }
       return
     }
-    val prefix = InboxSearch.mentionPrefix(query)
+    val prefix = parsed.suggestPrefix
     mentionJob = viewModelScope.launch {
-      val suggestions = withContext(SignalDispatchers.IO) { InboxMentionLoader.load(prefix) }
+      val suggestions = withContext(SignalDispatchers.IO) {
+        if (suggest == InboxSearch.Suggest.GROUP) {
+          InboxMentionLoader.loadGroups(prefix)
+        } else {
+          InboxMentionLoader.load(prefix)
+        }
+      }
       if (internalStateFlow.value.searchQuery != query) {
         return@launch
       }
+      val marker = if (suggest == InboxSearch.Suggest.GROUP) '#' else '@'
       internalStateFlow.update {
-        it.copy(mentionSuggestions = suggestions.map { suggestion -> MentionSuggestion(suggestion.recipientId, suggestion.label, suggestion.detail) })
+        it.copy(mentionSuggestions = suggestions.map { suggestion -> MentionSuggestion(suggestion.recipientId, suggestion.label, suggestion.detail, marker) })
       }
     }
   }

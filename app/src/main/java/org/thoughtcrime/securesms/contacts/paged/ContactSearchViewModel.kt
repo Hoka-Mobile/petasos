@@ -269,7 +269,9 @@ class ContactSearchViewModel(
   }
 
   fun setSearchFilter(searchFilter: SearchFilter) {
-    internalConfigurationState.update { it.copy(searchFilter = searchFilter) }
+    internalConfigurationState.update {
+      it.copy(searchFilter = searchFilter, searchEpoch = it.searchEpoch + 1)
+    }
   }
 
   fun expandSection(sectionKey: ContactSearchConfiguration.SectionKey) {

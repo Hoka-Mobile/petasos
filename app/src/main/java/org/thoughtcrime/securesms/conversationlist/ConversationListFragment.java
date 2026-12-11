@@ -723,6 +723,17 @@ public class ConversationListFragment extends MainFragment implements Conversati
     );
 
     lifecycleDisposable.add(
+        mainToolbarViewModel.limitMessageSearchFlowable()
+                            .skip(1)
+                            .observeOn(AndroidSchedulers.mainThread())
+                            .subscribe(unused -> {
+                              if (isSearchVisible()) {
+                                onSearchQueryUpdated(mainToolbarViewModel.getState().getValue().getSearchQuery());
+                              }
+                            })
+    );
+
+    lifecycleDisposable.add(
         mainToolbarViewModel.getSearchEventsFlowable().subscribe(event -> {
           if (event instanceof MainToolbarViewModel.Event.Search.Open) {
             onSearchOpen();

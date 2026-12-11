@@ -11,5 +11,7 @@ data class ContactSearchState(
   val conversationFilterRequest: ConversationFilterRequest? = null,
   val expandedSections: Set<ContactSearchConfiguration.SectionKey> = emptySet(),
   val groupStories: Set<ContactSearchData.Story> = emptySet(),
-  val searchFilter: SearchFilter = SearchFilter.EMPTY
+  val searchFilter: SearchFilter = SearchFilter.EMPTY,
+  /** Bumped on every filter write so a checkbox toggle always starts a new query. */
+  val searchEpoch: Int = 0
 )

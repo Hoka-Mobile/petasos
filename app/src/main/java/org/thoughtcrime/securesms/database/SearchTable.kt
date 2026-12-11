@@ -171,14 +171,11 @@ class SearchTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
     return readableDatabase.rawQuery(filteredQuery, args.toTypedArray())
   }
 
-  /** Messages from one person, still inside the encrypted database, with no FTS MATCH. */
+  /** Scoped messages with no FTS MATCH. Still read from the encrypted database. */
   fun queryMessagesFromAuthor(filter: org.thoughtcrime.securesms.search.SearchFilter): Cursor? {
-    val author = filter.author ?: return null
     val conditions = StringBuilder()
     val args = mutableListOf<String>()
-    conditions.append("${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} = ?")
-    args.add(author.serialize())
-    conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.TYPE} & ${MessageTypes.GROUP_V2_BIT} = 0")
+    conditions.append("${MessageTable.TABLE_NAME}.${MessageTable.TYPE} & ${MessageTypes.GROUP_V2_BIT} = 0")
     conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.TYPE} & ${MessageTypes.SPECIAL_TYPE_PAYMENTS_NOTIFICATION} = 0")
     conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.SCHEDULED_DATE} < 0")
     conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.LATEST_REVISION_ID} IS NULL")
@@ -214,10 +211,18 @@ class SearchTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
       conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.DATE_RECEIVED} <= ?")
       args.add(filter.endDate.toString())
     }
-    if (filter.author != null && !conditions.contains(MessageTable.FROM_RECIPIENT_ID)) {
-      conditions.append(" AND ${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID} = ?")
-      args.add(filter.author.serialize())
+    val authors = filter.authorIds.ifEmpty { listOfNotNull(filter.author) }
+    if (authors.isNotEmpty() && !conditions.contains(MessageTable.FROM_RECIPIENT_ID)) {
+      appendIn(conditions, args, "${MessageTable.TABLE_NAME}.${MessageTable.FROM_RECIPIENT_ID}", authors.map { it.serialize() })
     }
+    if (filter.groupRecipientIds.isNotEmpty()) {
+      appendIn(conditions, args, "${ThreadTable.TABLE_NAME}.${ThreadTable.RECIPIENT_ID}", filter.groupRecipientIds.map { it.serialize() })
+    }
+  }
+
+  private fun appendIn(conditions: StringBuilder, args: MutableList<String>, column: String, ids: List<String>) {
+    conditions.append(" AND $column IN (${ids.joinToString(",") { "?" }})")
+    args.addAll(ids)
   }
 
   private fun applyThreadKind(sql: String, kind: org.thoughtcrime.securesms.search.SearchFilter.ThreadKind): String {

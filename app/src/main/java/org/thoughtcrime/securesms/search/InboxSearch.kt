@@ -5,22 +5,32 @@
 
 package org.thoughtcrime.securesms.search
 
-import org.signal.core.models.recipients.RecipientId
 import org.thoughtcrime.securesms.groupsvisual.InboxBrowseTab
 import org.thoughtcrime.securesms.groupsvisual.InboxStyle
 
 /**
- * Rules for inbox search. Message text still goes through the encrypted full-text index.
- * This only decides which threads are in scope, the 24-hour window, and @author parsing.
+ * Inbox search rules. Message text still goes through the encrypted full-text index.
+ *
+ * Words that start with @ or # are selectors. Every other word, in the order written, is the
+ * keyword. Several # groups are OR. Several @ people are OR. Groups, people, and the keyword
+ * are AND. A leading @ does not drop later groups: messages must be in one of those groups.
  */
 object InboxSearch {
   const val DAY_MILLIS: Long = 24L * 60L * 60L * 1000L
   const val SUGGESTION_LIMIT: Int = 4
 
+  /** Keeps a multi-word name inside one selector token. It displays as a normal space. */
+  private const val NAME_SPACE: Char = '\u00A0'
+
   enum class Surface {
     DIRECT,
     GROUPS,
     ALL
+  }
+
+  enum class Suggest {
+    PERSON,
+    GROUP
   }
 
   data class Person(
@@ -37,13 +47,14 @@ object InboxSearch {
   )
 
   data class Parsed(
-    val authorToken: String?,
-    val messageText: String,
-    val suggesting: Boolean,
-    val fromChoice: Boolean
+    val groups: List<String>,
+    val authors: List<String>,
+    val keyword: String,
+    val suggest: Suggest?,
+    val suggestPrefix: String
   ) {
-    val authorQuery: Boolean
-      get() = authorToken != null
+    val hasSelectors: Boolean
+      get() = groups.isNotEmpty() || authors.isNotEmpty() || suggest != null
   }
 
   class Plan(
@@ -57,19 +68,16 @@ object InboxSearch {
     private val dayStart: Long?
   ) {
     fun toFilter(chosenRecipientId: Long?, sheet: SearchFilter): SearchFilter {
-      val chosen = if (parsed.fromChoice) chosenRecipientId else null
-      val start = if (limitToDay) dayStart else sheet.startDate
+      val start = if (limitToDay) dayStart else null
       return SearchFilter(
         startDate = start,
         endDate = sheet.endDate,
-        author = when {
-          chosen != null -> RecipientId.from(chosen)
-          parsed.authorToken == null -> sheet.author
-          else -> null
-        },
-        authorName = if (chosen == null) parsed.authorToken?.takeIf { it.isNotEmpty() } else null,
-        messageQuery = if (parsed.authorQuery) parsed.messageText else null,
-        threadKind = threadKind
+        author = null,
+        authorName = null,
+        messageQuery = if (parsed.hasSelectors) parsed.keyword else null,
+        threadKind = threadKind,
+        authorNames = parsed.authors,
+        groupNames = parsed.groups
       )
     }
   }
@@ -87,91 +95,72 @@ object InboxSearch {
   }
 
   @JvmStatic
-  fun keepsChosenMention(query: String, label: String): Boolean {
-    val trimmed = query.trimStart()
-    val prefix = "@$label"
-    if (!trimmed.startsWith(prefix)) {
-      return false
+  fun parse(raw: String): Parsed {
+    val endsWithSpace = raw.endsWith(" ")
+    val tokens = raw.split(' ').filter { it.isNotEmpty() }
+    val groups = ArrayList<String>()
+    val authors = ArrayList<String>()
+    val words = ArrayList<String>()
+    for (token in tokens) {
+      when {
+        token.startsWith("#") && token.length > 1 -> groups += displayName(token.drop(1))
+        token.startsWith("@") && token.length > 1 -> authors += displayName(token.drop(1))
+        token == "#" || token == "@" -> Unit
+        else -> words += displayName(token)
+      }
     }
-    return trimmed.length == prefix.length || trimmed[prefix.length].isWhitespace()
-  }
-
-  @JvmStatic
-  fun suggesting(raw: String, surface: Surface, chosenLabel: String?): Boolean {
-    if (surface != Surface.GROUPS) {
-      return false
+    val last = tokens.lastOrNull()
+    val suggest = if (!endsWithSpace && last != null && (last.startsWith("@") || last.startsWith("#"))) {
+      if (last.startsWith("#")) Suggest.GROUP else Suggest.PERSON
+    } else {
+      null
     }
-    return parse(raw, chosenLabel).suggesting
+    val prefix = if (suggest != null && last != null) displayName(last.drop(1)) else ""
+    return Parsed(groups, authors, words.joinToString(" "), suggest, prefix)
   }
 
   @JvmStatic
-  fun mentionPrefix(raw: String): String {
-    return parse(raw, null).authorToken.orEmpty()
+  fun applySuggestion(raw: String, marker: Char, label: String): String {
+    val token = marker + label.trim().replace(' ', NAME_SPACE)
+    val trimmedEnd = raw.trimEnd()
+    val lastSpace = trimmedEnd.lastIndexOf(' ')
+    val head = if (lastSpace >= 0) trimmedEnd.substring(0, lastSpace + 1) else ""
+    val last = if (lastSpace >= 0) trimmedEnd.substring(lastSpace + 1) else trimmedEnd
+    val replaced = if (last.startsWith(marker.toString())) head + token else trimmedEnd + " " + token
+    return replaced.trimStart() + " "
   }
 
   @JvmStatic
+  @Suppress("UNUSED_PARAMETER")
   fun plan(raw: String, surface: Surface, limitToDay: Boolean, now: Long, chosenLabel: String?): Plan {
-    val parsed = if (surface == Surface.GROUPS) parse(raw, chosenLabel) else Parsed(null, raw.trim(), suggesting = false, fromChoice = false)
+    val parsed = parse(raw)
     val dayStart = if (limitToDay) now - DAY_MILLIS else null
     val text = raw.trim()
-    return when (surface) {
-      Surface.DIRECT -> Plan(
-        threadKind = SearchFilter.ThreadKind.DIRECT,
-        includeChats = true,
-        includeGroupsWithMembers = false,
-        includeContactsWithoutThreads = true,
-        includeMessages = text.isNotEmpty(),
-        parsed = parsed,
-        limitToDay = limitToDay,
-        dayStart = dayStart
-      )
-      Surface.GROUPS -> Plan(
-        threadKind = SearchFilter.ThreadKind.GROUP,
-        includeChats = !parsed.authorQuery,
-        includeGroupsWithMembers = false,
-        includeContactsWithoutThreads = false,
-        includeMessages = if (parsed.authorQuery) !parsed.authorToken.isNullOrEmpty() else text.isNotEmpty(),
-        parsed = parsed,
-        limitToDay = limitToDay,
-        dayStart = dayStart
-      )
-      Surface.ALL -> Plan(
-        threadKind = SearchFilter.ThreadKind.ANY,
-        includeChats = true,
-        includeGroupsWithMembers = true,
-        includeContactsWithoutThreads = true,
-        includeMessages = text.isNotEmpty(),
-        parsed = parsed,
-        limitToDay = limitToDay,
-        dayStart = dayStart
-      )
+    val threadKind = when {
+      parsed.groups.isNotEmpty() -> SearchFilter.ThreadKind.ANY
+      surface == Surface.DIRECT -> SearchFilter.ThreadKind.DIRECT
+      surface == Surface.GROUPS -> SearchFilter.ThreadKind.GROUP
+      else -> SearchFilter.ThreadKind.ANY
     }
-  }
-
-  fun parse(raw: String, chosenLabel: String?): Parsed {
-    val trimmed = raw.trim()
-    if (!trimmed.startsWith("@")) {
-      return Parsed(authorToken = null, messageText = trimmed, suggesting = false, fromChoice = false)
-    }
-    if (!chosenLabel.isNullOrEmpty() && keepsChosenMention(trimmed, chosenLabel)) {
-      val rest = trimmed.removePrefix("@$chosenLabel").trim()
-      return Parsed(authorToken = chosenLabel, messageText = rest, suggesting = false, fromChoice = true)
-    }
-    val body = trimmed.removePrefix("@")
-    val space = body.indexOf(' ')
-    if (space < 0) {
-      return Parsed(authorToken = body, messageText = "", suggesting = true, fromChoice = false)
-    }
-    return Parsed(
-      authorToken = body.substring(0, space),
-      messageText = body.substring(space + 1).trim(),
-      suggesting = false,
-      fromChoice = false
+    val selectors = parsed.hasSelectors
+    return Plan(
+      threadKind = threadKind,
+      includeChats = !selectors,
+      includeGroupsWithMembers = !selectors && surface == Surface.ALL,
+      includeContactsWithoutThreads = !selectors && surface != Surface.GROUPS,
+      includeMessages = if (selectors) {
+        parsed.keyword.isNotEmpty() || parsed.authors.isNotEmpty() || parsed.groups.isNotEmpty()
+      } else {
+        text.isNotEmpty()
+      },
+      parsed = parsed,
+      limitToDay = limitToDay,
+      dayStart = dayStart
     )
   }
 
   fun suggestions(people: List<Person>, prefix: String, limit: Int = SUGGESTION_LIMIT): List<Suggestion> {
-    val needle = prefix.trim().removePrefix("@")
+    val needle = prefix.trim().removePrefix("@").removePrefix("#")
     val ranked = people.distinctBy { it.recipientId }.sortedBy { it.recency }
     val matched = if (needle.isEmpty()) {
       ranked
@@ -188,4 +177,6 @@ object InboxSearch {
       Suggestion(person.recipientId, label, detail)
     }
   }
+
+  private fun displayName(token: String): String = token.replace(NAME_SPACE, ' ')
 }

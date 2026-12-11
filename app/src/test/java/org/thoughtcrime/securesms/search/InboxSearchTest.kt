@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.search
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
@@ -59,7 +60,7 @@ class InboxSearchTest {
     assertThat(plan.includeMessages).isTrue()
     assertThat(plan.includeChats).isTrue()
     assertThat(filter.messageQuery).isNull()
-    assertThat(filter.authorName).isNull()
+    assertThat(filter.authorNames).isEqualTo(emptyList<String>())
     assertThat(filter.threadKind).isEqualTo(SearchFilter.ThreadKind.GROUP)
   }
 
@@ -70,25 +71,39 @@ class InboxSearchTest {
     val authoredWord = InboxSearch.plan("@alice hello", InboxSearch.Surface.GROUPS, limitToDay = false, now = now, chosenLabel = null)
       .toFilter(null, SearchFilter.EMPTY)
 
-    assertThat(authorOnly.authorName).isEqualTo("alice")
+    assertThat(authorOnly.authorNames).isEqualTo(listOf("alice"))
     assertThat(authorOnly.messageQuery).isEqualTo("")
-    assertThat(authoredWord.authorName).isEqualTo("alice")
+    assertThat(authoredWord.authorNames).isEqualTo(listOf("alice"))
     assertThat(authoredWord.messageQuery).isEqualTo("hello")
     assertThat(authoredWord.threadKind).isEqualTo(SearchFilter.ThreadKind.GROUP)
   }
 
   @Test
-  fun `typing at suggests and a chosen name fills the author`() {
-    assertThat(InboxSearch.suggesting("@", InboxSearch.Surface.GROUPS, null)).isTrue()
-    assertThat(InboxSearch.suggesting("@ali", InboxSearch.Surface.GROUPS, null)).isTrue()
-    assertThat(InboxSearch.suggesting("@alice hello", InboxSearch.Surface.GROUPS, null)).isFalse()
-    assertThat(InboxSearch.suggesting("@ali", InboxSearch.Surface.DIRECT, null)).isFalse()
+  fun `hash and at combine with or inside a kind and and across kinds`() {
+    val filter = InboxSearch.plan("#examplegroup @usera @userb keyword", InboxSearch.Surface.DIRECT, limitToDay = false, now = now, chosenLabel = null)
+      .toFilter(null, SearchFilter.EMPTY)
+    val leadingAt = InboxSearch.plan("@usera #examplegroup #other keyword", InboxSearch.Surface.GROUPS, limitToDay = true, now = now, chosenLabel = null)
+      .toFilter(null, SearchFilter.EMPTY)
 
-    val chosen = InboxSearch.plan("@alice hello", InboxSearch.Surface.GROUPS, limitToDay = true, now = now, chosenLabel = "alice")
-      .toFilter(42L, SearchFilter.EMPTY)
-    assertThat(chosen.author).isEqualTo(org.signal.core.models.recipients.RecipientId.from(42L))
-    assertThat(chosen.authorName).isNull()
-    assertThat(chosen.messageQuery).isEqualTo("hello")
+    assertThat(filter.groupNames).containsExactly("examplegroup")
+    assertThat(filter.authorNames).containsExactly("usera", "userb")
+    assertThat(filter.messageQuery).isEqualTo("keyword")
+    assertThat(filter.threadKind).isEqualTo(SearchFilter.ThreadKind.ANY)
+    assertThat(leadingAt.groupNames).containsExactly("examplegroup", "other")
+    assertThat(leadingAt.authorNames).containsExactly("usera")
+    assertThat(leadingAt.messageQuery).isEqualTo("keyword")
+    assertThat(leadingAt.threadKind).isEqualTo(SearchFilter.ThreadKind.ANY)
+    assertThat(leadingAt.startDate).isEqualTo(now - InboxSearch.DAY_MILLIS)
+  }
+
+  @Test
+  fun `typing at or hash opens that dropdown until the token is finished`() {
+    assertThat(InboxSearch.parse("@").suggest).isEqualTo(InboxSearch.Suggest.PERSON)
+    assertThat(InboxSearch.parse("#exa").suggest).isEqualTo(InboxSearch.Suggest.GROUP)
+    assertThat(InboxSearch.parse("#exa").suggestPrefix).isEqualTo("exa")
+    assertThat(InboxSearch.parse("#examplegroup @us").suggest).isEqualTo(InboxSearch.Suggest.PERSON)
+    assertThat(InboxSearch.parse("@alice hello").suggest).isNull()
+    assertThat(InboxSearch.applySuggestion("#ex", '#', "examplegroup")).isEqualTo("#examplegroup ")
   }
 
   @Test

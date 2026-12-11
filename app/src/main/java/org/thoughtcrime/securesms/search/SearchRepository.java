@@ -113,16 +113,18 @@ public class SearchRepository {
     SignalTrace.beginSection("ConversationListSearch-Messages");
     try {
       long        start    = System.currentTimeMillis();
-      SearchFilter resolved = resolveAuthor(filter);
-      String       ftsQuery = resolved.getMessageQuery() != null ? resolved.getMessageQuery() : query;
-
-      if (wantsAuthor(filter) && resolved.getAuthor() == null) {
+      SearchFilter resolved = resolveScope(filter);
+      if (resolved == null) {
         return new MessageSearchResult(Collections.emptyList(), query);
       }
+      String       ftsQuery = resolved.getMessageQuery() != null ? resolved.getMessageQuery() : query;
 
       List<MessageResult> messages;
       List<MessageResult> mentionMessages;
       if (Util.isEmpty(ftsQuery)) {
+        if (!hasMessageScope(resolved)) {
+          return new MessageSearchResult(Collections.emptyList(), query);
+        }
         messages        = queryMessagesByAuthor(resolved);
         mentionMessages = Collections.emptyList();
       } else {
@@ -206,19 +208,52 @@ public class SearchRepository {
     return results.isEmpty() ? results : styleMessageResults(results, Collections.emptyList());
   }
 
-  private @NonNull SearchFilter resolveAuthor(@NonNull SearchFilter filter) {
-    if (filter.getAuthor() != null || TextUtils.isEmpty(filter.getAuthorName())) {
-      return filter;
+  /**
+   * Resolves @ and # names on this worker thread. Returns null when a requested side matches nobody,
+   * so the search stays narrow instead of dropping that constraint.
+   */
+  private @Nullable SearchFilter resolveScope(@NonNull SearchFilter filter) {
+    List<RecipientId> authors = new ArrayList<>();
+    if (filter.getAuthor() != null) {
+      authors.add(filter.getAuthor());
     }
-    RecipientId author = findAuthor(filter.getAuthorName());
-    return author == null ? filter : filter.withAuthor(author);
+    if (!TextUtils.isEmpty(filter.getAuthorName())) {
+      RecipientId author = findAuthor(filter.getAuthorName());
+      if (author == null) {
+        return null;
+      }
+      authors.add(author);
+    }
+    for (String name : filter.getAuthorNames()) {
+      RecipientId author = findAuthor(name);
+      if (author != null && !authors.contains(author)) {
+        authors.add(author);
+      }
+    }
+    boolean wantedAuthors = filter.getAuthor() != null || !TextUtils.isEmpty(filter.getAuthorName()) || !filter.getAuthorNames().isEmpty();
+    if (wantedAuthors && authors.isEmpty()) {
+      return null;
+    }
+
+    List<RecipientId> groups = new ArrayList<>();
+    for (String name : filter.getGroupNames()) {
+      RecipientId group = findGroup(name);
+      if (group != null && !groups.contains(group)) {
+        groups.add(group);
+      }
+    }
+    if (!filter.getGroupNames().isEmpty() && groups.isEmpty()) {
+      return null;
+    }
+    return filter.withResolvedScope(authors, groups);
   }
 
-  private static boolean wantsAuthor(@NonNull SearchFilter filter) {
-    return filter.getAuthor() != null || !TextUtils.isEmpty(filter.getAuthorName());
+  private static boolean hasMessageScope(@NonNull SearchFilter filter) {
+    return !filter.getAuthorIds().isEmpty() || filter.getAuthor() != null || !filter.getGroupRecipientIds().isEmpty() || filter.getThreadKind() != SearchFilter.ThreadKind.ANY || filter.getStartDate() != null;
   }
 
   private @Nullable RecipientId findAuthor(@NonNull String token) {
+    token = token.replace('\u00A0', ' ').trim();
     java.util.Optional<RecipientId> byUsername = recipientTable.getByUsername(token);
     if (byUsername.isPresent()) {
       return byUsername.get();
@@ -229,6 +264,22 @@ public class SearchRepository {
       boolean userMatches = recipient.getUsername().isPresent() && recipient.getUsername().get().equalsIgnoreCase(token);
       if (nameMatches || userMatches) {
         return recipient.getId();
+      }
+    }
+    return null;
+  }
+
+  private @Nullable RecipientId findGroup(@NonNull String name) {
+    String wanted = name.replace('\u00A0', ' ').trim();
+    if (wanted.isEmpty()) {
+      return null;
+    }
+    try (GroupTable.Reader reader = SignalDatabase.groups().queryGroupsByTitle(wanted, true, false, false)) {
+      GroupRecord record;
+      while ((record = reader.getNext()) != null) {
+        if (record.getTitle() != null && record.getTitle().equalsIgnoreCase(wanted)) {
+          return record.getRecipientId();
+        }
       }
     }
     return null;
@@ -474,7 +525,13 @@ public class SearchRepository {
       if (filter.getEndDate() != null && mention.getReceivedTimestampMs() > filter.getEndDate()) {
         continue;
       }
+      if (!filter.getAuthorIds().isEmpty() && !filter.getAuthorIds().contains(mention.getMessageRecipient().getId())) {
+        continue;
+      }
       if (filter.getAuthor() != null && !mention.getMessageRecipient().getId().equals(filter.getAuthor())) {
+        continue;
+      }
+      if (!filter.getGroupRecipientIds().isEmpty() && !filter.getGroupRecipientIds().contains(mention.getConversationRecipient().getId())) {
         continue;
       }
       if (filter.getThreadKind() == SearchFilter.ThreadKind.DIRECT && mention.getConversationRecipient().isGroup()) {

@@ -1,0 +1,3 @@
+- Unchecking Last 24 hours searches again immediately.
+- Search controls follow the theme, with profile images on @ and # suggestions.
+- Type # for groups. Combine # and @ so groups, people, and the keyword all apply.

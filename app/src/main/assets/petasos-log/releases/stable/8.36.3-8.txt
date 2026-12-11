@@ -1,0 +1,13 @@
+version: 8.36.3-8
+date: 2026-12-11
+tag: v8.36.3-8
+highlights: stable-8.36.3-8
+
+topic: fixes
+Unchecking Last 24 hours runs the message search again immediately.
+
+topic: look
+Search suggestions follow the theme and show a profile image when one exists.
+
+topic: look
+Type # for groups. Combine # and @ so groups, people, and the keyword all apply.

@@ -1197,8 +1197,8 @@ class MainActivity :
       toolbarViewModel.setLimitMessageSearchToDay(limit)
     }
 
-    override fun onMentionChosen(recipientId: Long, label: String) {
-      toolbarViewModel.chooseMention(recipientId, label)
+    override fun onSearchSuggestionChosen(label: String, marker: Char) {
+      toolbarViewModel.chooseSuggestion(label, marker)
     }
 
     override fun onSearchFilterClick() {

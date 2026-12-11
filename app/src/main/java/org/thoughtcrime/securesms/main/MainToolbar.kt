@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,9 +35,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,6 +73,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.compose.DayNightPreviews
 import org.signal.core.ui.compose.DropdownMenus
 import org.signal.core.ui.compose.IconButtons
@@ -122,8 +125,8 @@ interface MainToolbarCallback {
   /** Limits message search to the last day. On by default. */
   fun onLimitMessageSearchToDay(limit: Boolean) = Unit
 
-  /** Fills the search field with @label from the group mention dropdown. */
-  fun onMentionChosen(recipientId: Long, label: String) = Unit
+  /** Fills the active @ or # token from the suggestion row. */
+  fun onSearchSuggestionChosen(label: String, marker: Char) = Unit
   fun onStarredMessagesClick()
   fun onNotificationProfileTooltipDismissed()
 
@@ -185,7 +188,8 @@ enum class MainToolbarMode(val crossFadeKey: CrossFadeKey) {
 data class MentionSuggestion(
   val recipientId: Long,
   val label: String,
-  val detail: String?
+  val detail: String?,
+  val marker: Char = '@'
 )
 
 data class MainToolbarState(
@@ -288,6 +292,41 @@ private fun ActionModeToolbar(
 }
 
 @Composable
+private fun SearchSuggestionRow(suggestion: MentionSuggestion, onClick: () -> Unit) {
+  val scheme = MaterialTheme.colorScheme
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onClick)
+      .padding(horizontal = 16.dp, vertical = 8.dp)
+  ) {
+    AvatarImage(
+      recipientId = RecipientId.from(suggestion.recipientId),
+      modifier = Modifier
+        .size(36.dp)
+        .clip(CircleShape),
+      contentDescription = null
+    )
+    Spacer(modifier = Modifier.width(12.dp))
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = "${suggestion.marker}${suggestion.label}",
+        color = scheme.onSurface,
+        style = MaterialTheme.typography.bodyLarge
+      )
+      if (!suggestion.detail.isNullOrBlank()) {
+        Text(
+          text = suggestion.detail,
+          color = scheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodySmall
+        )
+      }
+    }
+  }
+}
+
+@Composable
 private fun SearchToolbar(
   state: MainToolbarState,
   callback: MainToolbarCallback,
@@ -376,30 +415,34 @@ private fun SearchToolbar(
   }
 
     if (state.destination == MainListRoute.Chats) {
+      val scheme = MaterialTheme.colorScheme
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 8.dp, end = 16.dp)
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(start = 4.dp, end = 16.dp, bottom = 4.dp)
       ) {
         Checkbox(
           checked = state.limitMessageSearchToDay,
-          onCheckedChange = callback::onLimitMessageSearchToDay
+          onCheckedChange = callback::onLimitMessageSearchToDay,
+          colors = CheckboxDefaults.colors(
+            checkedColor = scheme.primary,
+            uncheckedColor = scheme.onSurface,
+            checkmarkColor = scheme.onPrimary
+          )
         )
-        Text(text = stringResource(R.string.InboxSearch__last_24_hours))
+        Text(
+          text = stringResource(R.string.InboxSearch__last_24_hours),
+          color = scheme.onSurface,
+          style = MaterialTheme.typography.bodyLarge,
+          modifier = Modifier.clickable { callback.onLimitMessageSearchToDay(!state.limitMessageSearchToDay) }
+        )
       }
     }
 
     state.mentionSuggestions.forEach { suggestion ->
-      TextButton(
-        onClick = { callback.onMentionChosen(suggestion.recipientId, suggestion.label) },
-        modifier = Modifier.fillMaxWidth()
-      ) {
-        Text(
-          text = if (suggestion.detail.isNullOrBlank()) {
-            "@${suggestion.label}"
-          } else {
-            "@${suggestion.label} · ${suggestion.detail}"
-          }
-        )
+      SearchSuggestionRow(suggestion) {
+        callback.onSearchSuggestionChosen(suggestion.label, suggestion.marker)
       }
     }
   }
