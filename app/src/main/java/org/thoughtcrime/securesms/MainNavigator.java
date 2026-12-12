@@ -45,6 +45,12 @@ public class MainNavigator {
     goToConversation(recipientId, threadId, distributionType, startingPosition, false);
   }
 
+  /** Opens Note to self from Notes. Leaving that chat returns to Notes. */
+  public void goToSelfChatFromNotes(@NonNull RecipientId recipientId, long threadId) {
+    viewModel.openSelfChatFromNotes();
+    goToConversation(recipientId, threadId, org.thoughtcrime.securesms.database.ThreadTable.DistributionTypes.DEFAULT, -1);
+  }
+
   public void goToConversation(@NonNull RecipientId recipientId, long threadId, int distributionType, int startingPosition, boolean incognito) {
     Disposable disposable = ConversationIntents.createBuilder(activity, recipientId, threadId)
                                                .map(builder -> builder.withDistributionType(distributionType)

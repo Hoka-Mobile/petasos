@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.rememberFragmentState
 import org.signal.core.ui.compose.SafeAndroidFragment
@@ -82,6 +83,7 @@ fun EntryProviderScope<NavKey>.registerChatsTabDetailRoutes() {
 @Composable
 fun ChatsListPane(modifier: Modifier = Modifier) {
   val context = LocalContext.current
+  val motionView = LocalView.current
   val viewModel: GroupsVisualBrowseViewModel = viewModel(
     factory = ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as android.app.Application)
   )
@@ -113,6 +115,7 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
   ChatsListWithGroupsMode(
     viewModel = viewModel,
     onOpenGroup = { card ->
+      org.thoughtcrime.securesms.util.PetasosMotion.haptic(motionView)
       MainNavigator.get(context as android.app.Activity).goToConversation(
         card.recipientId,
         card.threadId,
@@ -121,6 +124,7 @@ fun ChatsListPane(modifier: Modifier = Modifier) {
       )
     },
     onOpenDirect = { item ->
+      org.thoughtcrime.securesms.util.PetasosMotion.haptic(motionView)
       MainNavigator.get(context as android.app.Activity).goToConversation(
         item.recipientId,
         item.threadId,

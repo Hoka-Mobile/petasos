@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -618,9 +619,10 @@ internal fun ReplayBubble(
             Spacer(modifier = Modifier.height(2.dp))
           }
           message.images.forEach { image ->
+            val ratio = remember(image.filePath) { photoRatio(image.filePath) }
             val imageModifier = Modifier
               .fillMaxWidth()
-              .height(180.dp)
+              .aspectRatio(ratio)
               .clip(RoundedCornerShape(12.dp))
               .padding(bottom = 6.dp)
             if (syncImages) {
@@ -629,15 +631,15 @@ internal fun ReplayBubble(
                 Image(
                   bitmap = decoded.asImageBitmap(),
                   contentDescription = null,
-                  contentScale = ContentScale.Crop,
+                  contentScale = ContentScale.Fit,
                   modifier = imageModifier
                 )
               }
             } else {
               GlideImage(
                 model = File(image.filePath),
-                imageSize = DpSize(240.dp, 180.dp),
-                scaleType = GlideImageScaleType.CENTER_CROP,
+                imageSize = DpSize(320.dp, 320.dp / ratio),
+                scaleType = GlideImageScaleType.FIT_CENTER,
                 modifier = imageModifier
               )
             }
@@ -668,4 +670,13 @@ internal fun ReplayBubble(
       )
     }
   }
+}
+
+private fun photoRatio(path: String): Float {
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  BitmapFactory.decodeFile(path, bounds)
+  if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+    return 1f
+  }
+  return bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
 }

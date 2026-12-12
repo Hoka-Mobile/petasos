@@ -145,6 +145,12 @@ class MainNavigationViewModel(
 
   val snackbarRegistry = SnackbarStateConsumerRegistry()
 
+  private var returnToNotesAfterSelfChat = false
+
+  fun openSelfChatFromNotes() {
+    returnToNotesAfterSelfChat = true
+  }
+
   init {
     performStoreUpdate(MainNavigationRepository.getNumberOfUnreadMessages()) { unreadChats, state ->
       state.copy(chatsCount = unreadChats.toInt())
@@ -168,7 +174,15 @@ class MainNavigationViewModel(
       is MainNavigationEvents.GoToTab -> goToTab(event.tab)
       is MainNavigationEvents.GoToList -> goToList(event.route)
       is MainNavigationEvents.GoToDetail -> goToDetail(event.route)
-      MainNavigationEvents.ExitDetail -> navigator.processEvent(ListDetailEvents.ExitDetail)
+      MainNavigationEvents.ExitDetail -> {
+        val leaving = navigator[MainListRoute.Chats].detailLocation<MainDetailRoute.Conversation>()
+        val backToNotes = returnToNotesAfterSelfChat && leaving?.conversationArgs?.recipientId == Recipient.self().id
+        navigator.processEvent(ListDetailEvents.ExitDetail)
+        if (backToNotes) {
+          returnToNotesAfterSelfChat = false
+          goToList(MainListRoute.Notes)
+        }
+      }
       MainNavigationEvents.GoToCameraFirstStoryCapture -> internalNavigationEvents.emit(NavigationEvent.STORY_CAMERA_FIRST)
       MainNavigationEvents.RefreshNavigationBar -> refreshNavigationBarState()
       MainNavigationEvents.RequestNextMegaphone -> requestNextMegaphone()

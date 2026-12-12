@@ -33,7 +33,7 @@ class ChatCaptureActivity : PassphraseRequiredActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     setContent {
-      SignalTheme {
+      SignalTheme(useDynamicColors = true) {
         ChatCaptureScreen(
           viewModel = viewModel,
           onNavigateBack = { supportFinishAfterTransition() },

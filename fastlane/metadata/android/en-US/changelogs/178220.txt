@@ -1,0 +1,2 @@
+- Quick lists can have a profile photo. Note to self returns to Notes.
+- My messages and saved chats follow the phone theme. Saved photos show in full.

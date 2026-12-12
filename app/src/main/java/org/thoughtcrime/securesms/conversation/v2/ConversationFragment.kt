@@ -392,6 +392,7 @@ import org.thoughtcrime.securesms.util.DoubleClickDebouncer
 import org.thoughtcrime.securesms.util.FileProviderUtil
 import org.thoughtcrime.securesms.util.FullscreenHelper
 import org.thoughtcrime.securesms.util.MediaUtil
+import org.thoughtcrime.securesms.util.PetasosMotion
 import org.thoughtcrime.securesms.util.MessageConstraintsUtil
 import org.thoughtcrime.securesms.util.MessageConstraintsUtil.getEditMessageThresholdHours
 import org.thoughtcrime.securesms.util.MessageConstraintsUtil.isValidEditMessageSend
@@ -3313,7 +3314,7 @@ class ConversationFragment :
 
     if (chatCaptureMode) {
       val items = arrayListOf(
-        ActionItem(CoreUiR.drawable.symbol_save_android_24, resources.getString(R.string.ChatCapture__save)) {
+        ActionItem(CoreUiR.drawable.symbol_camera_24, resources.getString(R.string.ChatCapture__save)) {
           saveChatCapture()
         }
       )
@@ -3737,6 +3738,7 @@ class ConversationFragment :
   }
 
   private fun saveChatCapture() {
+    (binding.root as? android.view.ViewGroup)?.let { PetasosMotion.snapshot(it) }
     val recipient = viewModel.recipientSnapshot ?: return
     val messages = adapter.selectedItems
       .map { it.conversationMessage }
@@ -5616,6 +5618,7 @@ class ConversationFragment :
     OnEditorActionListener,
     SendButton.ScheduledSendListener {
     override fun onClick(v: View) {
+      PetasosMotion.bounce(v)
       sendMessage()
     }
 

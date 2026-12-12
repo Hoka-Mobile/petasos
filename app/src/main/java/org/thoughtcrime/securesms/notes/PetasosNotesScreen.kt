@@ -5,6 +5,9 @@
 
 package org.thoughtcrime.securesms.notes
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -63,6 +66,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -78,11 +82,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.signal.core.ui.compose.SignalIcons
+import org.thoughtcrime.securesms.MainNavigator
 import org.thoughtcrime.securesms.R
-import org.thoughtcrime.securesms.conversation.ConversationIntents
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.quicksends.MyMessagesActivity
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.util.PetasosMotion
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.notes.PetasosNotesRepository.PickerEntry
 import org.thoughtcrime.securesms.notes.PetasosNotesViewModel.EditorState
@@ -223,13 +228,11 @@ private fun NotesListScreen(
             label = stringResource(R.string.note_to_self),
             modifier = Modifier.weight(1f),
             onClick = {
+              val host = context.findHostActivity() ?: return@NotesShortcut
               scope.launch {
-                val intent = withContext(Dispatchers.IO) {
-                  val self = Recipient.self()
-                  val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(self)
-                  ConversationIntents.createBuilderSync(context, self.id, threadId).build()
-                }
-                context.startActivity(intent)
+                val self = withContext(Dispatchers.IO) { Recipient.self() }
+                val threadId = withContext(Dispatchers.IO) { SignalDatabase.threads.getOrCreateThreadIdFor(self) }
+                MainNavigator.get(host).goToSelfChatFromNotes(self.id, threadId)
               }
             }
           )
@@ -359,8 +362,12 @@ private fun NotesShortcut(
   onClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  val view = LocalView.current
   Surface(
-    modifier = modifier.clickable(onClick = onClick),
+    modifier = modifier.clickable {
+      PetasosMotion.haptic(view)
+      onClick()
+    },
     shape = RoundedCornerShape(20.dp),
     color = MaterialTheme.colorScheme.surfaceContainerHigh
   ) {
@@ -522,7 +529,14 @@ private fun NoteEditorScreen(
         actions = {
           val hasContent = editor.title.isNotBlank() || editor.body.isNotBlank()
           val isSaved = editor.noteId != null && !editor.dirty && editor.tagInput.isBlank()
-          TextButton(onClick = onSave, enabled = hasContent && !isSaved) {
+          val saveView = LocalView.current
+          TextButton(
+            onClick = {
+              PetasosMotion.haptic(saveView)
+              onSave()
+            },
+            enabled = hasContent && !isSaved
+          ) {
             Text(stringResource(if (hasContent && isSaved) R.string.PetasosNotes__saved else R.string.PetasosNotes__save))
           }
           if (editor.noteId != null || editor.title.isNotBlank() || editor.body.isNotBlank()) {
@@ -725,4 +739,15 @@ private fun LinkPickerSheet(
       Spacer(modifier = Modifier.height(24.dp))
     }
   }
+}
+
+private fun Context.findHostActivity(): Activity? {
+  var current = this
+  while (current is ContextWrapper) {
+    if (current is Activity) {
+      return current
+    }
+    current = current.baseContext
+  }
+  return null
 }

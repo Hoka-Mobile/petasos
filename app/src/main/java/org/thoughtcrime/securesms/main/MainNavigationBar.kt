@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
@@ -72,6 +73,7 @@ fun MainNavigationBar(
   state: MainNavigationBarState,
   onDestinationSelected: (MainListRoute) -> Unit
 ) {
+  val motionView = LocalView.current
   NavigationBar(
     containerColor = colorAttribute(R.attr.navbar_container_color),
     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -104,6 +106,7 @@ fun MainNavigationBar(
           { NavigationDestinationLabel(destination) }
         },
         onClick = {
+          org.thoughtcrime.securesms.util.PetasosMotion.haptic(motionView)
           onDestinationSelected(destination)
         },
         modifier = Modifier.drawNavigationBarBadge(count = badgeCount, compact = state.compact)

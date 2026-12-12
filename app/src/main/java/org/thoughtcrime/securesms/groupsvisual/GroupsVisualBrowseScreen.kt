@@ -107,6 +107,7 @@ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFold
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 import org.thoughtcrime.securesms.conversationlist.ChatFolderAdapter
 import org.thoughtcrime.securesms.util.DateUtils
+import org.thoughtcrime.securesms.util.PetasosMotion
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import java.util.Locale
@@ -174,19 +175,28 @@ fun GroupsVisualBrowseChrome(
       when (chip) {
         InboxChromeChip.Direct -> FilterChip(
           selected = selected,
-          onClick = { viewModel.setTab(InboxBrowseTab.DIRECT) },
+          onClick = {
+            PetasosMotion.haptic(anchor)
+            viewModel.setTab(InboxBrowseTab.DIRECT)
+          },
           label = { Text(stringResource(R.string.GroupsVisualBrowse__direct)) },
           modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_DIRECT)
         )
         InboxChromeChip.Groups -> FilterChip(
           selected = selected,
-          onClick = { viewModel.setTab(InboxBrowseTab.GROUPS) },
+          onClick = {
+            PetasosMotion.haptic(anchor)
+            viewModel.setTab(InboxBrowseTab.GROUPS)
+          },
           label = { Text(stringResource(R.string.GroupsVisualBrowse__groups)) },
           modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_GROUPS)
         )
         is InboxChromeChip.Folder -> FilterChip(
           selected = selected,
-          onClick = { onFolderClick(chip.id) },
+          onClick = {
+            PetasosMotion.haptic(anchor)
+            onFolderClick(chip.id)
+          },
           label = { FolderChipLabel(chip, latestMeta.value[chip.id]?.unreadCount ?: chip.unreadCount) },
           modifier = Modifier
             .testTag(GroupsVisualBrowseTestTags.tabFolder(chip.id))
@@ -222,7 +232,10 @@ fun GroupsVisualBrowseChrome(
       Spacer(modifier = Modifier.width(24.dp))
       FilterChip(
         selected = state.tab == InboxBrowseTab.QUICK,
-        onClick = { viewModel.setTab(InboxBrowseTab.QUICK) },
+        onClick = {
+          PetasosMotion.haptic(anchor)
+          viewModel.setTab(InboxBrowseTab.QUICK)
+        },
         label = { Text(stringResource(R.string.QuickSend__quick_lists)) },
         modifier = Modifier.testTag(GroupsVisualBrowseTestTags.TAB_QUICK)
       )
@@ -999,6 +1012,7 @@ private fun QuickListsTab() {
         },
         onOpen = {
           val host = activity as? Activity ?: return@QuickListRow
+          PetasosMotion.haptic(host.window.decorView)
           MainNavigator.get(host).goToConversation(
             row.recipientId,
             row.threadId,

@@ -253,6 +253,8 @@ class QuickSendTable(context: android.content.Context, databaseHelper: SignalDat
     }
   }
 
+  internal fun chatRecipient(listId: Long): RecipientId? = chatRecipientId(listId)
+
   private fun chatRecipientId(listId: Long): RecipientId? {
     readableDatabase.rawQuery(
       "SELECT $RECIPIENT_ID FROM $CHAT_TABLE WHERE $LIST_ID = ?",

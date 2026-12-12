@@ -343,6 +343,7 @@
     <string name="QuickSend__lists_title">Quick send lists</string>
     <string name="QuickSend__quick_lists">Quick lists</string>
     <string name="QuickSend__chats_on_list">Chats on this list</string>
+    <string name="QuickSend__change_photo">Change photo</string>
     <string name="QuickSend__lists_empty">No lists yet. Create one, name it, and add group chats and direct chats.</string>
     <string name="QuickSend__new_list">New list</string>
     <string name="QuickSend__name_list">Name this list</string>

@@ -1,0 +1,7 @@
+version: 8.36.3-18
+date: 2026-12-12
+tag: v8.36.3-18
+highlights: stable-8.36.3-18
+
+topic: polish
+Quick lists can take a profile photo. Note to self returns to Notes. My messages and saved chats follow the phone theme, and a saved photo is shown in full.
