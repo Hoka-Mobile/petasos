@@ -1,0 +1,7 @@
+version: 8.36.3-16
+date: 2026-12-12
+tag: v8.36.3-16
+highlights: stable-8.36.3-16
+
+topic: quick lists
+Sending to a quick list delivers the text and images as one message. The list uses the normal composer, and tapping its photo shows the chats on it. Note to self is in Notes, where you write a message and send it on to a quick list.

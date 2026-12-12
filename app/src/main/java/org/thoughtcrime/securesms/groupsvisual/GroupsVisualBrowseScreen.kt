@@ -100,6 +100,7 @@ import org.thoughtcrime.securesms.MainNavigator
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.ThreadTable
+import org.thoughtcrime.securesms.quicksends.QuickListMembersActivity
 import org.thoughtcrime.securesms.quicksends.QuickSendListsActivity
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
@@ -996,7 +997,7 @@ private fun QuickListsTab() {
         } else {
           ""
         },
-        onClick = {
+        onOpen = {
           val host = activity as? Activity ?: return@QuickListRow
           MainNavigator.get(host).goToConversation(
             row.recipientId,
@@ -1004,6 +1005,9 @@ private fun QuickListsTab() {
             ThreadTable.DistributionTypes.DEFAULT,
             -1
           )
+        },
+        onPhoto = {
+          context.startActivity(QuickListMembersActivity.intent(context, row.listId))
         }
       )
     }
@@ -1014,21 +1018,29 @@ private fun QuickListsTab() {
 private fun QuickListRow(
   row: org.thoughtcrime.securesms.database.QuickSendTable.QuickListChat,
   relativeTime: String,
-  onClick: () -> Unit
+  onOpen: () -> Unit,
+  onPhoto: () -> Unit
 ) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .clickable(onClick = onClick)
       .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     AvatarImage(
       recipientId = row.recipientId,
-      modifier = Modifier.size(56.dp).clip(CircleShape)
+      modifier = Modifier
+        .size(56.dp)
+        .clip(CircleShape)
+        .clickable(onClick = onPhoto),
+      contentDescription = stringResource(R.string.QuickSend__chats_on_list)
     )
     Spacer(modifier = Modifier.width(16.dp))
-    Column(modifier = Modifier.weight(1f)) {
+    Column(
+      modifier = Modifier
+        .weight(1f)
+        .clickable(onClick = onOpen)
+    ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
           text = row.name,

@@ -236,6 +236,7 @@ import org.thoughtcrime.securesms.conversation.MessageSendType
 import org.thoughtcrime.securesms.conversation.MessageStyler.getStyling
 import org.thoughtcrime.securesms.conversation.PinnedMessagesBottomSheet
 import org.thoughtcrime.securesms.conversation.ReactionAction
+import org.thoughtcrime.securesms.quicksends.QuickListMembersActivity
 import org.thoughtcrime.securesms.quicksends.QuickSendPickerActivity
 import org.thoughtcrime.securesms.quicksends.QuickSendSender
 import org.thoughtcrime.securesms.conversation.ReenableScheduledMessagesDialogFragment
@@ -2072,17 +2073,18 @@ class ConversationFragment :
       applyReleaseNotesLayout()
     }
 
+    val quickList = SignalDatabase.quickSends.listIdForRecipient(inputReadyState.conversationRecipient.id) != null
     var inputDisabled = true
     when {
       inputReadyState.isClientExpired || inputReadyState.isUnauthorized -> disabledInputView.showAsExpiredOrUnauthorized(inputReadyState.isClientExpired, inputReadyState.isUnauthorized)
       args.isIncognito -> disabledInputView.showAsIncognito()
       inputReadyState.isTerminatedGroup -> disabledInputView.showAsTerminatedGroup()
-      !inputReadyState.messageRequestState.isAccepted -> disabledInputView.showAsMessageRequest(inputReadyState.conversationRecipient, inputReadyState.messageRequestState)
+      !quickList && !inputReadyState.messageRequestState.isAccepted -> disabledInputView.showAsMessageRequest(inputReadyState.conversationRecipient, inputReadyState.messageRequestState)
       inputReadyState.isRequestingMember == true -> disabledInputView.showAsRequestingMember()
-      inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
+      !quickList && inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
       inputReadyState.isAnnouncementGroup == true && inputReadyState.isAdmin == false -> disabledInputView.showAsAnnouncementGroupAdminsOnly()
       isReleaseNotes -> Unit
-      inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient)
+      !quickList && inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient)
       else -> inputDisabled = false
     }
 
@@ -3065,7 +3067,12 @@ class ConversationFragment :
 
     val quickListId = viewModel.recipientSnapshot?.let { SignalDatabase.quickSends.listIdForRecipient(it.id) }
     if (quickListId != null) {
-      confirmQuickListSend(quickListId, body.toString(), bodyRanges, slideDeck, clearCompose)
+      confirmQuickListSend(quickListId, body.toString(), bodyRanges, slideDeck, preUploadResults, clearCompose)
+      return
+    }
+
+    if (viewModel.recipientSnapshot?.isSelf == true) {
+      forwardNoteToList(body.toString(), bodyRanges, slideDeck, preUploadResults, clearCompose)
       return
     }
 
@@ -3129,12 +3136,18 @@ class ConversationFragment :
     body: String,
     bodyRanges: BodyRangeList?,
     slideDeck: SlideDeck?,
+    preUploads: List<MessageSender.PreUploadResult>,
     clearCompose: Boolean
   ) {
     val count = SignalDatabase.quickSends.members(listId).count { id ->
       QuickSendSender.isListChat(Recipient.resolved(id))
     }
     if (count == 0) {
+      toast(R.string.QuickSend__nothing_to_send)
+      return
+    }
+    val payload = QuickSendSender.payloadFromCompose(requireContext(), body, bodyRanges, slideDeck, preUploads)
+    if (!payload.hasAnything()) {
       toast(R.string.QuickSend__nothing_to_send)
       return
     }
@@ -3146,17 +3159,16 @@ class ConversationFragment :
         val recipient = viewModel.recipientSnapshot ?: return@setPositiveButton
         val threadId = args.threadId
         val appContext = requireContext().applicationContext
-        if (clearCompose) {
-          composeText.setText("")
-          attachmentManager.clear(Glide.with(this@ConversationFragment), false)
-          inputPanel.clearQuote()
-        }
         viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.IO) {
-          val payload = QuickSendSender.payloadFromCompose(appContext, body, bodyRanges, slideDeck)
           QuickSendSender.keepInListChat(appContext, recipient, threadId, payload)
           val chatIds = SignalDatabase.quickSends.members(listId)
           QuickSendSender.send(appContext, payload, chatIds, skipSafetyNumberPrompt = true)
           withContext(Dispatchers.Main) {
+            if (clearCompose && isAdded) {
+              composeText.setText("")
+              attachmentManager.clear(Glide.with(this@ConversationFragment), false)
+              inputPanel.clearQuote()
+            }
             if (isAdded) {
               Toast.makeText(requireContext(), getString(R.string.QuickSend__sent_to_count, count), Toast.LENGTH_SHORT).show()
             }
@@ -3164,6 +3176,39 @@ class ConversationFragment :
         }
       }
       .show()
+  }
+
+  /**
+   * Note to self is the composer. Sending keeps the message there and forwards it to a quick list.
+   */
+  private fun forwardNoteToList(
+    body: String,
+    bodyRanges: BodyRangeList?,
+    slideDeck: SlideDeck?,
+    preUploads: List<MessageSender.PreUploadResult>,
+    clearCompose: Boolean
+  ) {
+    val payload = QuickSendSender.payloadFromCompose(requireContext(), body, bodyRanges, slideDeck, preUploads)
+    if (!payload.hasAnything()) {
+      toast(R.string.QuickSend__nothing_to_send)
+      return
+    }
+    val recipient = viewModel.recipientSnapshot ?: return
+    val threadId = args.threadId
+    val appContext = requireContext().applicationContext
+    viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.IO) {
+      val messageId = QuickSendSender.keepLocal(appContext, recipient, threadId, payload)
+      withContext(Dispatchers.Main) {
+        if (clearCompose && isAdded) {
+          composeText.setText("")
+          attachmentManager.clear(Glide.with(this@ConversationFragment), false)
+          inputPanel.clearQuote()
+        }
+        if (isAdded) {
+          startActivity(QuickSendPickerActivity.forMessage(requireContext(), messageId))
+        }
+      }
+    }
   }
 
   private fun onSendComplete() {
@@ -5105,6 +5150,11 @@ class ConversationFragment :
 
     override fun handleConversationSettings() {
       viewModel.recipientSnapshot?.let { recipient ->
+        val listId = SignalDatabase.quickSends.listIdForRecipient(recipient.id)
+        if (listId != null) {
+          startActivity(QuickListMembersActivity.intent(requireContext(), listId))
+          return
+        }
         if (!viewModel.hasMessageRequestState || recipient.isBlocked) {
           container.hideKeyboard(composeText)
           mainNavigationEventSink.onEvent(MainNavigationEvents.GoToDetail(MainDetailRoute.Chats.ConversationSettings(recipient.id)))

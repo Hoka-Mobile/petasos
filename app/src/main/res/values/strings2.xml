@@ -342,6 +342,7 @@
     <string name="NotificationProfileDetails__save">Save</string>
     <string name="QuickSend__lists_title">Quick send lists</string>
     <string name="QuickSend__quick_lists">Quick lists</string>
+    <string name="QuickSend__chats_on_list">Chats on this list</string>
     <string name="QuickSend__lists_empty">No lists yet. Create one, name it, and add group chats and direct chats.</string>
     <string name="QuickSend__new_list">New list</string>
     <string name="QuickSend__name_list">Name this list</string>
@@ -367,6 +368,7 @@
     <string name="QuickSend__my_messages">My messages</string>
     <string name="QuickSend__my_messages_empty">No saved messages yet. Long-press a message you sent and choose Save message.</string>
     <string name="QuickSend__my_messages_summary">Messages you saved from a chat</string>
+    <string name="QuickSend__note_to_self_summary">Write a message, including images, then send it to a quick list</string>
     <string name="QuickSend__add_to_list">Add to quick send list</string>
     <string name="QuickSend__add_to_list_summary">Put this chat on a list</string>
     <string name="QuickSend__add_to_list_help">Check the lists that should include this chat.</string>

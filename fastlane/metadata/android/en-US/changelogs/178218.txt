@@ -1,0 +1,2 @@
+- A quick list sends text and images as one message. Tapping its photo shows the chats on it.
+- Note to self is in Notes. Write there, including images, then send that message to a quick list.

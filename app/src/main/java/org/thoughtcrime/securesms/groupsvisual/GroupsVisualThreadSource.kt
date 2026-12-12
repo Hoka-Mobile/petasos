@@ -115,7 +115,7 @@ class DatabaseGroupsVisualThreadSource(context: Context) : GroupsVisualThreadSou
   @WorkerThread
   override fun pinned(kind: InboxKind, unreadOnly: Boolean): List<InboxThreadRow> {
     val cursor = SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), true, 0, 0, folder(kind))
-    return dropQuickLists(kind, readRows(cursor, pinned = true))
+    return dropHiddenChats(kind, readRows(cursor, pinned = true))
   }
 
   @WorkerThread
@@ -125,7 +125,7 @@ class DatabaseGroupsVisualThreadSource(context: Context) : GroupsVisualThreadSou
     return GroupsVisualInLists.pageExcluding(excluded, offset, limit) { sqlExcluded, rawOffset, rawLimit ->
       val folder = folder(kind).copy(excludedChats = sqlExcluded)
       val cursor = SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), false, rawOffset.toLong(), rawLimit.toLong(), folder)
-      dropQuickLists(kind, readRows(cursor, pinned = false))
+      dropHiddenChats(kind, readRows(cursor, pinned = false))
     }
   }
 
@@ -143,21 +143,27 @@ class DatabaseGroupsVisualThreadSource(context: Context) : GroupsVisualThreadSou
         showIndividualChats = false,
         showMutedChats = true
       )
-      result += dropQuickLists(kind, readRows(SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), true, 0, 0, folder), pinned = true))
-      result += dropQuickLists(kind, readRows(SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), false, 0, 0, folder), pinned = false))
+      result += dropHiddenChats(kind, readRows(SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), true, 0, 0, folder), pinned = true))
+      result += dropHiddenChats(kind, readRows(SignalDatabase.threads.getUnarchivedConversationList(filter(unreadOnly), false, 0, 0, folder), pinned = false))
     }
     return result
   }
 
-  private fun dropQuickLists(kind: InboxKind, rows: List<InboxThreadRow>): List<InboxThreadRow> {
-    if (kind != InboxKind.GROUPS || rows.isEmpty()) {
+  private fun dropHiddenChats(kind: InboxKind, rows: List<InboxThreadRow>): List<InboxThreadRow> {
+    if (rows.isEmpty()) {
       return rows
     }
-    val hidden = SignalDatabase.quickSends.quickListRecipientIds()
-    if (hidden.isEmpty()) {
-      return rows
+    val withoutLists = if (kind == InboxKind.GROUPS) {
+      val hidden = SignalDatabase.quickSends.quickListRecipientIds()
+      if (hidden.isEmpty()) rows else rows.filterNot { it.recipientId in hidden }
+    } else {
+      rows
     }
-    return rows.filterNot { it.recipientId in hidden }
+    if (kind != InboxKind.DIRECT) {
+      return withoutLists
+    }
+    val selfId = Recipient.self().id
+    return withoutLists.filterNot { it.recipientId == selfId }
   }
 
   private fun filter(unreadOnly: Boolean): ConversationFilter {

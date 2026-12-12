@@ -85,7 +85,7 @@ class QuickSendPickerActivity : PassphraseRequiredActivity(), SafetyNumberBottom
     val appContext = applicationContext
     lifecycleScope.launch {
       val payload = withContext(Dispatchers.IO) { loadPayload() }
-      if (payload == null || (payload.body.isBlank() && payload.media.isEmpty())) {
+      if (payload == null || !payload.hasAnything()) {
         Toast.makeText(this@QuickSendPickerActivity, R.string.QuickSend__nothing_to_send, Toast.LENGTH_SHORT).show()
         return@launch
       }
