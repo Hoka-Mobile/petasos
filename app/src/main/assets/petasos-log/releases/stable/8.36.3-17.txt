@@ -1,0 +1,7 @@
+version: 8.36.3-17
+date: 2026-12-12
+tag: v8.36.3-17
+highlights: stable-8.36.3-17
+
+topic: quick lists
+Sending a message that has text and images now delivers both together to every chat on a quick list. In Notes, Note to self, My messages, and Saved chats are one row of cards.

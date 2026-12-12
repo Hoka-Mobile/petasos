@@ -14,6 +14,7 @@ import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey
 import org.thoughtcrime.securesms.database.QuickSendTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.withAttachments
 import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.StoryType
@@ -55,14 +56,16 @@ internal object QuickSendSender {
   }
 
   fun payloadFromMessage(context: Context, record: MessageRecord): Payload {
-    val slides = (record as? MmsMessageRecord)?.slideDeck?.slides.orEmpty()
+    // getMessageRecord leaves the slide deck empty. Images live in the attachment table.
+    val loaded = record.withAttachments()
+    val slides = (loaded as? MmsMessageRecord)?.slideDeck?.slides.orEmpty()
     val shareMedia = slides.mapNotNull { mediaFromSlide(it) }
     val media = slides.mapNotNull { partFromSlide(context, it) }
     val caption = slides.firstNotNullOfOrNull { slide ->
       slide.caption.orElse(null)?.takeIf { it.isNotBlank() }
     }
-    val body = record.body?.takeIf { it.isNotBlank() } ?: caption.orEmpty()
-    return Payload(body, record.messageRanges, media, shareMedia)
+    val body = loaded.body?.takeIf { it.isNotBlank() } ?: caption.orEmpty()
+    return Payload(body, loaded.messageRanges, media, shareMedia)
   }
 
   fun payloadFromTemplate(body: String, bodyRanges: ByteArray?, media: List<QuickSendTable.MediaPart>): Payload {

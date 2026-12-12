@@ -68,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,13 +211,18 @@ private fun NotesListScreen(
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-      item(key = "note-to-self") {
+      item(key = "shortcuts") {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        ElevatedCard(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          NotesShortcut(
+            icon = R.drawable.symbol_note_24,
+            label = stringResource(R.string.note_to_self),
+            modifier = Modifier.weight(1f),
+            onClick = {
               scope.launch {
                 val intent = withContext(Dispatchers.IO) {
                   val self = Recipient.self()
@@ -226,41 +232,19 @@ private fun NotesListScreen(
                 context.startActivity(intent)
               }
             }
-        ) {
-          Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-              text = stringResource(R.string.note_to_self),
-              color = MaterialTheme.colorScheme.onSurface,
-              style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-              text = stringResource(R.string.QuickSend__note_to_self_summary),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              style = MaterialTheme.typography.bodyMedium
-            )
-          }
-        }
-      }
-
-      item(key = "my-messages") {
-        val context = LocalContext.current
-        ElevatedCard(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clickable { context.startActivity(MyMessagesActivity.intent(context)) }
-        ) {
-          Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-              text = stringResource(R.string.QuickSend__my_messages),
-              color = MaterialTheme.colorScheme.onSurface,
-              style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-              text = stringResource(R.string.QuickSend__my_messages_summary),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              style = MaterialTheme.typography.bodyMedium
-            )
-          }
+          )
+          NotesShortcut(
+            icon = CoreUiR.drawable.symbol_chat_24,
+            label = stringResource(R.string.QuickSend__my_messages),
+            modifier = Modifier.weight(1f),
+            onClick = { context.startActivity(MyMessagesActivity.intent(context)) }
+          )
+          NotesShortcut(
+            icon = CoreUiR.drawable.symbol_save_android_24,
+            label = stringResource(R.string.ChatCapture__saved_chats),
+            modifier = Modifier.weight(1f),
+            onClick = onViewSavedChats
+          )
         }
       }
 
@@ -318,12 +302,6 @@ private fun NotesListScreen(
         PrivacyBanner()
       }
 
-      item(key = "saved-chats") {
-        TextButton(onClick = onViewSavedChats, modifier = Modifier.fillMaxWidth()) {
-          Text(stringResource(R.string.ChatCapture__view_saved_chats))
-        }
-      }
-
       when {
         state.loading -> item(key = "loading") {
           Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -369,6 +347,43 @@ private fun PrivacyBanner() {
         text = stringResource(R.string.PetasosNotes__private_banner),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSecondaryContainer
+      )
+    }
+  }
+}
+
+@Composable
+private fun NotesShortcut(
+  icon: Int,
+  label: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  Surface(
+    modifier = modifier.clickable(onClick = onClick),
+    shape = RoundedCornerShape(20.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 8.dp, vertical = 14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(28.dp)
+      )
+      Spacer(modifier = Modifier.height(8.dp))
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
       )
     }
   }
