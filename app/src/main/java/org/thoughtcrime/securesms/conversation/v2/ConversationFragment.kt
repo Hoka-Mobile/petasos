@@ -344,6 +344,8 @@ import org.thoughtcrime.securesms.mms.SlideFactory
 import org.thoughtcrime.securesms.mms.StickerSlide
 import org.thoughtcrime.securesms.mms.VideoSlide
 import org.thoughtcrime.securesms.nicknames.NicknameActivity
+import org.thoughtcrime.securesms.chatcapture.CaptureSavedNotice
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureActivity
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureRepository
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureRules
 import org.thoughtcrime.securesms.notes.PetasosNotesActivity
@@ -461,6 +463,7 @@ class ConversationFragment :
     private const val ACTION_PINNED_SHORTCUT = "action_pinned_shortcut"
     private const val SAVED_STATE_IS_SEARCH_REQUESTED = "is_search_requested"
     private const val MESSAGE_DETAILS_TAG = "MessageDetailsFragment"
+    private const val CAPTURE_SAVED_TAG = "capture-saved"
 
     /** Message rows the expanded media keyboard has to leave in view. */
     private const val MINIMUM_VISIBLE_MESSAGES_DP: Int = 96
@@ -3737,26 +3740,89 @@ class ConversationFragment :
     startActionMode()
   }
 
+  private fun captureVisibleNow() {
+    val range = ChatCaptureRules.visibleAdapterRange(
+      firstVisible = layoutManager.findFirstVisibleItemPosition(),
+      lastVisible = layoutManager.findLastVisibleItemPosition(),
+      itemCount = adapter.itemCount
+    )
+    val messages = range?.mapNotNull { position ->
+      val message = adapter.getConversationMessage(position) ?: return@mapNotNull null
+      if (message.messageRecord.isInMemoryMessageRecord) null else message
+    }?.distinctBy { it.messageRecord.id }.orEmpty()
+    if (messages.isEmpty()) {
+      Toast.makeText(requireContext(), R.string.ChatCapture__nothing_on_screen, Toast.LENGTH_SHORT).show()
+      return
+    }
+    persistChatCapture(messages)
+  }
+
   private fun saveChatCapture() {
-    (binding.root as? android.view.ViewGroup)?.let { PetasosMotion.snapshot(it) }
-    val recipient = viewModel.recipientSnapshot ?: return
     val messages = adapter.selectedItems
       .map { it.conversationMessage }
       .distinctBy { it.messageRecord.id }
+    persistChatCapture(messages) { finishActionMode() }
+  }
+
+  private fun persistChatCapture(messages: List<ConversationMessage>, afterSave: () -> Unit = {}) {
+    if (messages.isEmpty()) {
+      return
+    }
+    (binding.root as? android.view.ViewGroup)?.let { PetasosMotion.snapshot(it) }
+    val recipient = viewModel.recipientSnapshot ?: return
+    val appContext = requireContext().applicationContext
     viewLifecycleOwner.lifecycleScope.launch {
       try {
-        ChatCaptureRepository(requireContext().applicationContext).save(
+        val captureId = ChatCaptureRepository(appContext).save(
           threadId = viewModel.threadId,
           recipientId = recipient.id,
-          chatTitle = recipient.getDisplayName(requireContext()),
+          chatTitle = recipient.getDisplayName(appContext),
           conversationMessages = messages
         )
-        Toast.makeText(requireContext(), R.string.ChatCapture__saved, Toast.LENGTH_SHORT).show()
-        finishActionMode()
+        withContext(Dispatchers.Main) {
+          if (isAdded) {
+            afterSave()
+            showCaptureSaved(captureId)
+          }
+        }
       } catch (_: Exception) {
-        Toast.makeText(requireContext(), R.string.ChatCapture__save_failed, Toast.LENGTH_SHORT).show()
+        withContext(Dispatchers.Main) {
+          if (isAdded) {
+            Toast.makeText(requireContext(), R.string.ChatCapture__save_failed, Toast.LENGTH_SHORT).show()
+          }
+        }
       }
     }
+  }
+
+  private fun showCaptureSaved(captureId: Long) {
+    val frame = binding.conversationItemRecyclerFrame
+    frame.findViewWithTag<android.view.View>(CAPTURE_SAVED_TAG)?.let { frame.removeView(it) }
+    val notice = ComposeView(requireContext())
+    notice.tag = CAPTURE_SAVED_TAG
+    notice.setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+    notice.setContent {
+      SignalTheme(useDynamicColors = true) {
+        CaptureSavedNotice(
+          onOpen = {
+            startActivity(ChatCaptureActivity.createIntent(requireContext(), captureId))
+            frame.removeView(notice)
+          },
+          onFinished = { frame.removeView(notice) }
+        )
+      }
+    }
+    frame.addView(
+      notice,
+      FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.WRAP_CONTENT,
+        FrameLayout.LayoutParams.WRAP_CONTENT,
+        android.view.Gravity.BOTTOM or android.view.Gravity.START
+      ).apply {
+        marginStart = 16.dp
+        bottomMargin = 16.dp
+      }
+    )
   }
 
   private fun handleResend(conversationMessage: ConversationMessage) {
@@ -5231,6 +5297,10 @@ class ConversationFragment :
 
     override fun handleChatCapture() {
       startChatCapture()
+    }
+
+    override fun handleToolbarChatCapture() {
+      captureVisibleNow()
     }
   }
 

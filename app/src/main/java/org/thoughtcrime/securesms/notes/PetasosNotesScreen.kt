@@ -85,7 +85,6 @@ import org.signal.core.ui.compose.SignalIcons
 import org.thoughtcrime.securesms.MainNavigator
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.SignalDatabase
-import org.thoughtcrime.securesms.quicksends.MyMessagesActivity
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.util.PetasosMotion
 import org.thoughtcrime.securesms.avatar.AvatarImage
@@ -225,7 +224,7 @@ private fun NotesListScreen(
         ) {
           NotesShortcut(
             icon = R.drawable.symbol_note_24,
-            label = stringResource(R.string.note_to_self),
+            label = stringResource(R.string.ChatCapture__messages_to_self),
             modifier = Modifier.weight(1f),
             onClick = {
               val host = context.findHostActivity() ?: return@NotesShortcut
@@ -237,13 +236,7 @@ private fun NotesListScreen(
             }
           )
           NotesShortcut(
-            icon = CoreUiR.drawable.symbol_chat_24,
-            label = stringResource(R.string.QuickSend__my_messages),
-            modifier = Modifier.weight(1f),
-            onClick = { context.startActivity(MyMessagesActivity.intent(context)) }
-          )
-          NotesShortcut(
-            icon = CoreUiR.drawable.symbol_save_android_24,
+            icon = CoreUiR.drawable.symbol_camera_24,
             label = stringResource(R.string.ChatCapture__saved_chats),
             modifier = Modifier.weight(1f),
             onClick = onViewSavedChats

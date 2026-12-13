@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="menu_petasos_chat_capture" type="id" />
+    <item name="menu_toolbar_chat_capture" type="id" />
+    <item name="menu_video_secure" type="id" />
 
     <string name="ChatCapture__chat_capture" translatable="false">Chat capture</string>
     <string name="ChatCapture__save" translatable="false">Save</string>
@@ -9,8 +11,10 @@
     <string name="ChatCapture__nothing_on_screen" translatable="false">No messages on screen to capture</string>
     <string name="ChatCapture__you" translatable="false">You</string>
     <string name="ChatCapture__view_saved_chats" translatable="false">View saved chats</string>
-    <string name="ChatCapture__saved_chats" translatable="false">Saved chats</string>
-    <string name="ChatCapture__empty" translatable="false">No saved chats yet</string>
+    <string name="ChatCapture__saved_chats" translatable="false">Chat captures</string>
+    <string name="ChatCapture__empty" translatable="false">No chat captures yet</string>
+    <string name="ChatCapture__messages_to_self" translatable="false">Messages to self</string>
+    <string name="ChatCapture__view_capture" translatable="false">View capture</string>
     <string name="ChatCapture__empty_body" translatable="false">In a conversation, open the menu and tap Chat capture. Messages on screen are selected. Scroll to add more, then Save. Nothing is written to your gallery.</string>
     <string name="ChatCapture__delete" translatable="false">Delete</string>
     <string name="ChatCapture__delete_question" translatable="false">Delete this saved chat?</string>

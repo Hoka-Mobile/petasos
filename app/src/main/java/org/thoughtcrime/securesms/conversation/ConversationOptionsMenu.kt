@@ -228,6 +228,7 @@ internal object ConversationOptionsMenu {
       when (menuItem.itemId) {
         R.id.menu_call_secure -> callback.handleDial()
         R.id.menu_video_secure -> callback.handleVideo()
+        R.id.menu_toolbar_chat_capture -> callback.handleToolbarChatCapture()
         R.id.menu_view_media -> callback.handleViewMedia()
         R.id.menu_add_shortcut -> callback.handleAddShortcut()
         R.id.menu_search -> callback.handleSearch()
@@ -331,5 +332,8 @@ internal object ConversationOptionsMenu {
 
     /** PETASOS: start a local chat capture of the messages currently on screen. */
     fun handleChatCapture() = Unit
+
+    /** PETASOS: toolbar capture of the messages on screen. */
+    fun handleToolbarChatCapture() = Unit
   }
 }

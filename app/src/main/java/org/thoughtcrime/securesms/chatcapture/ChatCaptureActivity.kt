@@ -21,9 +21,15 @@ import org.thoughtcrime.securesms.PassphraseRequiredActivity
 class ChatCaptureActivity : PassphraseRequiredActivity() {
 
   companion object {
+    private const val EXTRA_OPEN_ID = "chat_capture_open_id"
+
     @JvmStatic
-    fun createIntent(context: Context): Intent {
-      return Intent(context, ChatCaptureActivity::class.java)
+    fun createIntent(context: Context, openId: Long = -1L): Intent {
+      return Intent(context, ChatCaptureActivity::class.java).apply {
+        if (openId > 0L) {
+          putExtra(EXTRA_OPEN_ID, openId)
+        }
+      }
     }
   }
 
@@ -32,6 +38,10 @@ class ChatCaptureActivity : PassphraseRequiredActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+    val openId = intent.getLongExtra(EXTRA_OPEN_ID, -1L)
+    if (openId > 0L) {
+      viewModel.open(openId)
+    }
     setContent {
       SignalTheme(useDynamicColors = true) {
         ChatCaptureScreen(

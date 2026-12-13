@@ -1,0 +1,3 @@
+- The video button in a chat is now chat capture.
+- After a capture, a tick and a View capture card appear.
+- Notes calls them Chat captures and Messages to self.

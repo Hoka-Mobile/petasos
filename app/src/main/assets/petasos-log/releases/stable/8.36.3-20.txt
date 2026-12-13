@@ -1,0 +1,7 @@
+version: 8.36.3-20
+date: 2026-12-14
+tag: v8.36.3-20
+highlights: stable-8.36.3-20
+
+topic: chat captures
+The video button in a chat is now chat capture. After a capture, a tick and a View capture card appear. Notes calls them Chat captures and Messages to self.
