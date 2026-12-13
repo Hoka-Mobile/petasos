@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -382,6 +383,7 @@ private fun CaptureReplay(
           } else {
             ReplayBubble(
               message = message,
+              showTime = showsCaptureTime(capture.messages, index),
               showSenderName = isGroup && !message.isOutgoing,
               senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
             )
@@ -424,6 +426,7 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture) {
           ReplayBubble(
             message = message,
             syncImages = true,
+            showTime = showsCaptureTime(capture.messages, index),
             showSenderName = isGroup && !message.isOutgoing,
             senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
           )
@@ -585,6 +588,7 @@ internal fun ReplayUpdate(message: ChatCaptureMessage) {
 internal fun ReplayBubble(
   message: ChatCaptureMessage,
   syncImages: Boolean = false,
+  showTime: Boolean = true,
   showSenderName: Boolean = !message.isOutgoing,
   senderNameColor: Color = MaterialTheme.colorScheme.primary
 ) {
@@ -647,17 +651,27 @@ internal fun ReplayBubble(
           if (message.body.isNotBlank()) {
             Text(
               text = message.body,
-              style = MaterialTheme.typography.bodyMedium,
+              style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurface
             )
           }
-          Spacer(modifier = Modifier.height(4.dp))
-          Text(
-            text = ChatCaptureRules.formatTime24(message.sentTimestamp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.End)
-          )
+          if (showTime) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+              modifier = Modifier.align(Alignment.End),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              Text(
+                text = ChatCaptureRules.formatTime24(message.sentTimestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+              if (message.isOutgoing) {
+                ReceiptMark(message.receipt)
+              }
+            }
+          }
         }
       }
     }
@@ -670,6 +684,34 @@ internal fun ReplayBubble(
       )
     }
   }
+}
+
+private fun showsCaptureTime(messages: List<ChatCaptureMessage>, index: Int): Boolean {
+  val message = messages[index]
+  val next = messages.getOrNull(index + 1)
+  return ChatCaptureRules.showsMessageTime(
+    currentTimestamp = message.sentTimestamp,
+    nextTimestamp = next?.sentTimestamp,
+    sameSenderAsNext = next != null && next.senderId == message.senderId,
+    nextIsUpdate = next?.isUpdate == true,
+    hasReactions = message.reactions.isNotEmpty(),
+    force = message.forceTime
+  )
+}
+
+@Composable
+private fun ReceiptMark(receipt: ChatCaptureReceipt) {
+  val icon = if (receipt == ChatCaptureReceipt.READ) {
+    R.drawable.symbol_messagestatus_read_24
+  } else {
+    R.drawable.symbol_messagestatus_delivered_24
+  }
+  Icon(
+    painter = painterResource(icon),
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.size(16.dp)
+  )
 }
 
 private fun photoRatio(path: String): Float {

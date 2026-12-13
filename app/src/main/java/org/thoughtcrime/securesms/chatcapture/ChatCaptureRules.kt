@@ -59,6 +59,31 @@ object ChatCaptureRules {
     return format.format(sentTimestamp)
   }
 
+  /** Same window Conversation uses before a run of messages from one person splits. */
+  const val CLUSTER_WINDOW_MILLIS: Long = 3 * 60 * 1000L
+
+  /**
+   * True when this bubble is the end of a cluster, which is when the conversation shows the time.
+   * A run breaks on a new day, a different sender, more than three minutes, reactions, or an update.
+   */
+  fun showsMessageTime(
+    currentTimestamp: Long,
+    nextTimestamp: Long?,
+    sameSenderAsNext: Boolean,
+    nextIsUpdate: Boolean,
+    hasReactions: Boolean,
+    force: Boolean = false,
+    timeZone: TimeZone = TimeZone.getDefault()
+  ): Boolean {
+    if (force || nextTimestamp == null || nextIsUpdate || hasReactions || !sameSenderAsNext) {
+      return true
+    }
+    if (!isSameLocalDay(currentTimestamp, nextTimestamp, timeZone)) {
+      return true
+    }
+    return kotlin.math.abs(currentTimestamp - nextTimestamp) > CLUSTER_WINDOW_MILLIS
+  }
+
   fun isSameLocalDay(first: Long, second: Long, timeZone: TimeZone = TimeZone.getDefault()): Boolean {
     val calendar = Calendar.getInstance(timeZone)
     calendar.timeInMillis = first

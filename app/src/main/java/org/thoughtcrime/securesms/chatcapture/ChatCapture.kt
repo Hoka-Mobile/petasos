@@ -26,6 +26,18 @@ data class ChatCapture(
   }
 }
 
+enum class ChatCaptureReceipt {
+  NONE,
+  DELIVERED,
+  READ;
+
+  companion object {
+    fun fromStored(value: Int): ChatCaptureReceipt {
+      return entries.getOrElse(value) { NONE }
+    }
+  }
+}
+
 data class ChatCaptureMessage(
   override val id: Long,
   val senderId: RecipientId,
@@ -35,7 +47,9 @@ data class ChatCaptureMessage(
   override val sentTimestamp: Long,
   val isUpdate: Boolean,
   val reactions: List<ChatCaptureReaction>,
-  val images: List<ChatCaptureImage>
+  val images: List<ChatCaptureImage>,
+  val receipt: ChatCaptureReceipt = ChatCaptureReceipt.NONE,
+  val forceTime: Boolean = false
 ) : ChatCaptureRules.Stamp
 
 data class ChatCaptureReaction(

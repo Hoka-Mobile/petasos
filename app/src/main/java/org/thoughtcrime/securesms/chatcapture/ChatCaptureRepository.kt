@@ -17,6 +17,8 @@ import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.mms.PartAuthority
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureReceipt
+import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 import java.io.File
 import java.io.FileOutputStream
@@ -95,7 +97,9 @@ class ChatCaptureRepository(private val context: Context) {
             reaction.emoji to (reaction.author to authorName)
           }
         },
-        images = if (isUpdate) emptyList() else copyImages(record, createdAt)
+        images = if (isUpdate) emptyList() else copyImages(record, createdAt),
+        receipt = snapshotReceipt(record, outgoing, isUpdate),
+        forceTime = record.isEditMessage || record.expiresIn > 0L || record.pinnedUntil > 0L || record.isStarred
       )
     }
 
@@ -109,6 +113,14 @@ class ChatCaptureRepository(private val context: Context) {
     )
     Log.i(TAG, "Saved capture id=$captureId")
     captureId
+  }
+
+  private fun snapshotReceipt(record: MessageRecord, outgoing: Boolean, isUpdate: Boolean): ChatCaptureReceipt {
+    if (!outgoing || isUpdate) {
+      return ChatCaptureReceipt.NONE
+    }
+    val read = SignalStore.settings.isReadReceiptsEnabled && record.hasReadReceipt()
+    return if (read) ChatCaptureReceipt.READ else ChatCaptureReceipt.DELIVERED
   }
 
   private fun snapshotBody(record: MessageRecord): String {

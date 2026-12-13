@@ -1,0 +1,7 @@
+version: 8.36.3-19
+date: 2026-12-14
+tag: v8.36.3-19
+highlights: stable-8.36.3-19
+
+topic: saved chats
+A saved chat uses the same message text as a normal chat. Times and the delivered or read mark follow the conversation screen.

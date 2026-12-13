@@ -17,6 +17,7 @@ import org.signal.core.util.requireLong
 import org.signal.core.util.requireNonNullString
 import org.thoughtcrime.securesms.chatcapture.ChatCapture
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureImage
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureReceipt
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureListItem
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureMessage
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureReaction
@@ -54,6 +55,8 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
     const val MESSAGE_BODY = "body"
     const val MESSAGE_SENT = "sent_timestamp"
     const val MESSAGE_UPDATE = "is_update"
+    const val MESSAGE_RECEIPT = "receipt"
+    const val MESSAGE_FORCE_TIME = "force_time"
 
     const val REACTION_TABLE = "petasos_chat_capture_reaction"
     const val REACTION_ID = "_id"
@@ -102,7 +105,9 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
           $MESSAGE_OUTGOING INTEGER NOT NULL,
           $MESSAGE_BODY TEXT NOT NULL,
           $MESSAGE_SENT INTEGER NOT NULL,
-          $MESSAGE_UPDATE INTEGER NOT NULL DEFAULT 0
+          $MESSAGE_UPDATE INTEGER NOT NULL DEFAULT 0,
+          $MESSAGE_RECEIPT INTEGER NOT NULL DEFAULT 0,
+          $MESSAGE_FORCE_TIME INTEGER NOT NULL DEFAULT 0
         )
       """.trimIndent(),
       """
@@ -161,7 +166,9 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
     val sentTimestamp: Long,
     val isUpdate: Boolean,
     val reactions: List<Pair<String, Pair<RecipientId, String>>>,
-    val images: List<Pair<String, String>>
+    val images: List<Pair<String, String>>,
+    val receipt: ChatCaptureReceipt = ChatCaptureReceipt.NONE,
+    val forceTime: Boolean = false
   )
 
   fun insertCapture(
@@ -210,6 +217,8 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
             put(MESSAGE_BODY, message.body)
             put(MESSAGE_SENT, message.sentTimestamp)
             put(MESSAGE_UPDATE, if (message.isUpdate) 1 else 0)
+            put(MESSAGE_RECEIPT, message.receipt.ordinal)
+            put(MESSAGE_FORCE_TIME, if (message.forceTime) 1 else 0)
           }
         )
         message.reactions.forEach { (emoji, author) ->
@@ -332,7 +341,9 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
         sentTimestamp = cursor.requireLong(MESSAGE_SENT),
         isUpdate = cursor.requireBoolean(MESSAGE_UPDATE),
         reactions = loadReactions(messageId),
-        images = loadImages(messageId)
+        images = loadImages(messageId),
+        receipt = ChatCaptureReceipt.fromStored(cursor.getInt(cursor.getColumnIndexOrThrow(MESSAGE_RECEIPT))),
+        forceTime = cursor.requireBoolean(MESSAGE_FORCE_TIME)
       )
     }
     return ChatCapture(

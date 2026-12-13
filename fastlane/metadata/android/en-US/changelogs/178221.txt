@@ -1,0 +1,2 @@
+- A saved chat uses the same message text as a normal chat.
+- Times and delivered or read marks follow the conversation screen.

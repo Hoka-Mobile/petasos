@@ -67,6 +67,35 @@ class ChatCaptureRulesTest {
     val utc = TimeZone.getTimeZone("UTC")
     val thirteenOhFive = 13L * 60 * 60 * 1000 + 5L * 60 * 1000
     assertEquals("13:05", ChatCaptureRules.formatTime24(thirteenOhFive, utc))
+    assertTrue(
+      ChatCaptureRules.showsMessageTime(
+        currentTimestamp = thirteenOhFive,
+        nextTimestamp = null,
+        sameSenderAsNext = true,
+        nextIsUpdate = false,
+        hasReactions = false
+      )
+    )
+    assertFalse(
+      ChatCaptureRules.showsMessageTime(
+        currentTimestamp = thirteenOhFive,
+        nextTimestamp = thirteenOhFive + 60_000L,
+        sameSenderAsNext = true,
+        nextIsUpdate = false,
+        hasReactions = false,
+        timeZone = utc
+      )
+    )
+    assertTrue(
+      ChatCaptureRules.showsMessageTime(
+        currentTimestamp = thirteenOhFive,
+        nextTimestamp = thirteenOhFive + ChatCaptureRules.CLUSTER_WINDOW_MILLIS + 1L,
+        sameSenderAsNext = true,
+        nextIsUpdate = false,
+        hasReactions = false,
+        timeZone = utc
+      )
+    )
     assertEquals("00:00", ChatCaptureRules.formatTime24(0L, utc))
   }
 
