@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -65,18 +67,24 @@ fun CaptureSavedNotice(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp)
   ) {
-    Canvas(modifier = Modifier.size(56.dp)) {
+    Canvas(modifier = Modifier.padding(6.dp).size(56.dp)) {
       val stroke = 3.dp.toPx()
-      val radius = size.minDimension / 2f - stroke
+      val inset = stroke
+      val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+      val arcTopLeft = Offset(inset, inset)
+      val radius = arcSize.minDimension / 2f
       drawCircle(
         color = color.copy(alpha = 0.16f * circle.value),
-        radius = radius * circle.value
+        radius = radius * circle.value,
+        center = Offset(size.width / 2f, size.height / 2f)
       )
       drawArc(
         color = color,
         startAngle = -90f,
         sweepAngle = 360f * circle.value,
         useCenter = false,
+        topLeft = arcTopLeft,
+        size = arcSize,
         style = Stroke(width = stroke, cap = StrokeCap.Round)
       )
       if (tick.value > 0f) {

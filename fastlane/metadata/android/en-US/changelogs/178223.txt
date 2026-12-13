@@ -1,0 +1,3 @@
+- The capture tick is fully visible.
+- Back from Messages to self returns to Notes.
+- The capture button is a ring with a dot.

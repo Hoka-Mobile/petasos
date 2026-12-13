@@ -4,7 +4,7 @@
 
     <item android:title="@string/ChatCapture__chat_capture"
           android:id="@+id/menu_toolbar_chat_capture"
-          android:icon="@drawable/symbol_camera_24"
+          android:icon="@drawable/ic_chat_capture_24"
           app:iconTint="?attr/signal_icon_tint_primary"
           app:showAsAction="always" />
 

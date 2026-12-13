@@ -175,12 +175,8 @@ class MainNavigationViewModel(
       is MainNavigationEvents.GoToList -> goToList(event.route)
       is MainNavigationEvents.GoToDetail -> goToDetail(event.route)
       MainNavigationEvents.ExitDetail -> {
-        val leaving = navigator[MainListRoute.Chats].detailLocation<MainDetailRoute.Conversation>()
-        val backToNotes = returnToNotesAfterSelfChat && leaving?.conversationArgs?.recipientId == Recipient.self().id
-        navigator.processEvent(ListDetailEvents.ExitDetail)
-        if (backToNotes) {
-          returnToNotesAfterSelfChat = false
-          goToList(MainListRoute.Notes)
+        if (!leaveSelfChatOpenedFromNotes()) {
+          navigator.processEvent(ListDetailEvents.ExitDetail)
         }
       }
       MainNavigationEvents.GoToCameraFirstStoryCapture -> internalNavigationEvents.emit(NavigationEvent.STORY_CAMERA_FIRST)
@@ -189,7 +185,14 @@ class MainNavigationViewModel(
       is MainNavigationEvents.MegaphoneVisible -> megaphoneRepository.markVisible(event.megaphone.event)
       is MainNavigationEvents.MegaphoneSnoozed -> onMegaphoneSnoozed(event.event)
       is MainNavigationEvents.MegaphoneCompleted -> onMegaphoneCompleted(event.event)
-      is MainNavigationEvents.ListDetailEvent -> navigator.processEvent(event.event)
+      is MainNavigationEvents.ListDetailEvent -> {
+        val swipeBack = event.event == ListDetailEvents.Back
+        if (swipeBack && leaveSelfChatOpenedFromNotes()) {
+          Unit
+        } else {
+          navigator.processEvent(event.event)
+        }
+      }
     }
   }
 
@@ -204,6 +207,21 @@ class MainNavigationViewModel(
     } else {
       goToList(tab)
     }
+  }
+
+  /**
+   * Messages to self opened from Notes lives on the chats stack. Leaving it should show Notes,
+   * including a swipe back, which arrives as [ListDetailEvents.Back] rather than [MainNavigationEvents.ExitDetail].
+   */
+  private fun leaveSelfChatOpenedFromNotes(): Boolean {
+    val leaving = navigator[MainListRoute.Chats].detailLocation<MainDetailRoute.Conversation>()
+    if (!returnToNotesAfterSelfChat || leaving?.conversationArgs?.recipientId != Recipient.self().id) {
+      return false
+    }
+    navigator.processEvent(ListDetailEvents.ExitDetail)
+    returnToNotesAfterSelfChat = false
+    goToList(MainListRoute.Notes)
+    return true
   }
 
   /** Switching tabs only changes which stack is displayed; each tab comes back to whatever it had open. */

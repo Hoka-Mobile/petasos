@@ -1,0 +1,7 @@
+version: 8.36.3-21
+date: 2026-12-14
+tag: v8.36.3-21
+highlights: stable-8.36.3-21
+
+topic: chat captures
+The capture tick is fully visible. Back from Messages to self returns to Notes. The capture button is a ring with a dot.
