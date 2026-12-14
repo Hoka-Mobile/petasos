@@ -1,0 +1,3 @@
+- Create and edit quick lists on the Quick lists tab.
+- Maps are not in this release.
+- A group card shows that group's photo.

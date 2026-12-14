@@ -5,7 +5,6 @@
 
 package org.thoughtcrime.securesms.components.settings.app.help
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +32,6 @@ import org.thoughtcrime.securesms.flags.PetasosFlags
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsRepository
 import org.thoughtcrime.securesms.components.settings.app.privacy.NetworkSettingsController
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.osm.OfflineMapsActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
 
 /**
@@ -109,13 +107,6 @@ fun HelpSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) 
             SignalStore.labs.incognito = enabled
             incognito = enabled
           }
-        )
-      }
-      item {
-        Rows.TextRow(
-          text = stringResource(AppSettingsR.string.CollieSettings__offline_maps),
-          label = stringResource(AppSettingsR.string.OfflineMaps__summary),
-          onClick = { context.startActivity(Intent(context, OfflineMapsActivity::class.java)) }
         )
       }
       item {

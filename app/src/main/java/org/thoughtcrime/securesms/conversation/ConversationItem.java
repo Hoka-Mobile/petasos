@@ -2905,65 +2905,10 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   }
 
   /**
-   * Shared NZ location / journey messages open Petasos's in-app directions (no third-party maps app).
+   * Maps are not in this release, so a location or journey message stays text.
    * @return true if handled
    */
   private boolean openCollieJourneyFromMessageIfPresent() {
-    if (messageRecord == null) return false;
-    org.thoughtcrime.securesms.journey.PetasosJourneyCodec.Payload payload =
-        org.thoughtcrime.securesms.journey.JourneyPlaceResolver.resolveStructured(messageRecord.getBody());
-    if (payload != null) {
-      if (payload.getStatus() == org.thoughtcrime.securesms.journey.PetasosJourneyCodec.Status.WAITING &&
-          messageRecord.isOutgoing() &&
-          conversationRecipient != null)
-      {
-        org.thoughtcrime.securesms.journey.JourneyActivity.openForDrive(
-            getContext(),
-            conversationRecipient.getId(),
-            messageRecord.getThreadId(),
-            payload.getDestLat(),
-            payload.getDestLon(),
-            payload.getDestLabel(),
-            payload.getJourneyId()
-        );
-      } else {
-        org.thoughtcrime.securesms.journey.JourneyActivity.openEtaWatch(
-            getContext(),
-            payload.getDestLat(),
-            payload.getDestLon(),
-            payload.getDestLabel(),
-            payload.getEtaMinutes(),
-            payload.getStatus().getWire(),
-            payload.getParkLat(),
-            payload.getParkLon()
-        );
-      }
-      return true;
-    }
-
-    if (MessageRecordUtil.hasLocation(messageRecord) && messageRecord instanceof MmsMessageRecord) {
-      for (Slide slide : ((MmsMessageRecord) messageRecord).getSlideDeck().getSlides()) {
-        if (slide instanceof org.thoughtcrime.securesms.mms.LocationSlide) {
-          org.thoughtcrime.securesms.components.location.SignalPlace place =
-              ((org.thoughtcrime.securesms.mms.LocationSlide) slide).getPlace();
-          if (conversationRecipient != null)
-          {
-            String label = place.getLatLong() != null
-                ? String.format(java.util.Locale.US, "%.5f, %.5f", place.getLatLong().latitude, place.getLatLong().longitude)
-                : "";
-            org.thoughtcrime.securesms.journey.JourneyActivity.openForDrive(
-                getContext(),
-                conversationRecipient.getId(),
-                messageRecord.getThreadId(),
-                place.getLatLong().latitude,
-                place.getLatLong().longitude,
-                label
-            );
-            return true;
-          }
-        }
-      }
-    }
     return false;
   }
 

@@ -1,0 +1,7 @@
+version: 8.36.3-23
+date: 2026-12-15
+tag: v8.36.3-23
+highlights: stable-8.36.3-23
+
+topic: quick lists
+Create and edit quick lists on the Quick lists tab. Maps are not in this release. A group card shows that group's photo.

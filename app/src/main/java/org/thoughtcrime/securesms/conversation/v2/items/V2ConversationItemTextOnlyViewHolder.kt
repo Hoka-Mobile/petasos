@@ -436,38 +436,7 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
   }
 
   private fun presentCollieJourneyCard() {
-    val tag = "collie_journey_card"
-    val existing = uniqueJourneyCard(tag)
-    val body = conversationMessage.messageRecord.body
-    val structured = JourneyPlaceResolver.resolveStructured(body)
-    if (structured != null) {
-      showJourneyCard(existing, tag, structured)
-      return
-    }
-
-    // Do not auto-geocode: that would send incoming message text to Nominatim.
-    // Message-request / non-contact threads: do not even offer lookup.
-    val address = NzAddressDetector.find(body)
-    if (address != null && canOfferAddressLookup()) {
-      val card = existing ?: newJourneyCard(tag)
-      card.onCardClick = null
-      card.onUnresolvedAddressClick = {
-        val messageId = conversationMessage.messageRecord.id
-        SignalExecutors.BOUNDED.execute {
-          val resolved = JourneyPlaceResolver.resolveNzAddressBlocking(body) ?: return@execute
-          binding.root.post {
-            if (conversationMessage.messageRecord.id != messageId) return@post
-            showJourneyCard(uniqueJourneyCard(tag) ?: card, tag, resolved)
-            openJourneyFromPayload(resolved)
-          }
-        }
-      }
-      card.bindUnresolvedAddress(address.raw)
-      binding.body.visible = true
-      return
-    }
-
-    existing?.clear()
+    uniqueJourneyCard("collie_journey_card")?.let { binding.bodyWrapper.removeView(it) }
   }
 
   private fun canOfferAddressLookup(): Boolean {

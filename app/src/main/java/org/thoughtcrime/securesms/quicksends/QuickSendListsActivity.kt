@@ -79,10 +79,10 @@ class QuickSendListsActivity : PassphraseRequiredActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickSendListsScreen(onBack: () -> Unit) {
+internal fun QuickSendListsScreen(onBack: () -> Unit, initialListId: Long? = null) {
   val context = LocalContext.current
   var generation by remember { mutableIntStateOf(0) }
-  var openListId by remember { mutableStateOf<Long?>(null) }
+  var openListId by remember { mutableStateOf(initialListId) }
   var naming by remember { mutableStateOf(false) }
   var draftName by remember { mutableStateOf("") }
   val lists = remember(generation) { SignalDatabase.quickSends.lists() }
@@ -131,7 +131,9 @@ private fun QuickSendListsScreen(onBack: () -> Unit) {
     ListMembersScreen(
       listId = openId,
       generation = generation,
-      onBack = { openListId = null },
+      onBack = {
+        if (initialListId != null) onBack() else openListId = null
+      },
       onChanged = { generation += 1 }
     )
   }

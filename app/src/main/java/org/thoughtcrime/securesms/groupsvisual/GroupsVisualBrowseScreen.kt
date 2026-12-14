@@ -101,7 +101,7 @@ import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.ThreadTable
 import org.thoughtcrime.securesms.quicksends.QuickListMembersActivity
-import org.thoughtcrime.securesms.quicksends.QuickSendListsActivity
+import org.thoughtcrime.securesms.quicksends.QuickSendListsScreen
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
@@ -770,14 +770,24 @@ fun GroupCoverCard(
       ) {
         LatestMessageBubble(
           snippet = card.snippet,
-          senderId = card.snippetSenderId,
-          modifier = Modifier.align(Alignment.CenterStart)
+          senderId = null,
+          modifier = Modifier
+            .align(Alignment.CenterStart)
+            .padding(end = 52.dp)
         )
         if (attention) {
           MentionMark(modifier = Modifier.align(Alignment.TopStart))
         }
-        if (card.muted) {
-          MuteMark(modifier = Modifier.align(Alignment.TopEnd))
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+          AvatarImage(
+            recipientId = card.recipientId,
+            modifier = Modifier
+              .size(44.dp)
+              .clip(CircleShape)
+          )
+          if (card.muted) {
+            MuteMark(modifier = Modifier.align(Alignment.BottomEnd))
+          }
         }
       }
 
@@ -972,12 +982,26 @@ private fun QuickListsTab() {
   val activity = LocalActivity.current
   var tick by remember { mutableIntStateOf(0) }
   var rows by remember { mutableStateOf(emptyList<org.thoughtcrime.securesms.database.QuickSendTable.QuickListChat>()) }
+  var showManager by remember { mutableStateOf(false) }
+  var editListId by remember { mutableStateOf<Long?>(null) }
   LifecycleStartEffect(Unit) {
     tick += 1
     onStopOrDispose { }
   }
   LaunchedEffect(tick) {
     rows = withContext(Dispatchers.IO) { SignalDatabase.quickSends.inboxChats() }
+  }
+
+  if (showManager || editListId != null) {
+    QuickSendListsScreen(
+      onBack = {
+        showManager = false
+        editListId = null
+        tick += 1
+      },
+      initialListId = editListId
+    )
+    return
   }
 
   if (rows.isEmpty()) {
@@ -991,39 +1015,50 @@ private fun QuickListsTab() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyLarge
       )
-      TextButton(onClick = { context.startActivity(QuickSendListsActivity.intent(context)) }) {
+      TextButton(onClick = { showManager = true }) {
         Text(stringResource(R.string.QuickSend__new_list))
       }
     }
     return
   }
 
-  LazyColumn(
-    contentPadding = PaddingValues(vertical = 8.dp),
-    modifier = Modifier.fillMaxSize()
-  ) {
-    items(rows, key = { it.listId }) { row ->
-      QuickListRow(
-        row = row,
-        relativeTime = if (row.date > 0L) {
-          DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
-        } else {
-          ""
-        },
-        onOpen = {
-          val host = activity as? Activity ?: return@QuickListRow
-          PetasosMotion.haptic(host.window.decorView)
-          MainNavigator.get(host).goToConversation(
-            row.recipientId,
-            row.threadId,
-            ThreadTable.DistributionTypes.DEFAULT,
-            -1
-          )
-        },
-        onPhoto = {
-          context.startActivity(QuickListMembersActivity.intent(context, row.listId))
-        }
-      )
+  Column(modifier = Modifier.fillMaxSize()) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+      horizontalArrangement = Arrangement.End
+    ) {
+      TextButton(onClick = { showManager = true }) {
+        Text(stringResource(R.string.QuickSend__new_list))
+      }
+    }
+    LazyColumn(
+      contentPadding = PaddingValues(vertical = 8.dp),
+      modifier = Modifier.weight(1f)
+    ) {
+      items(rows, key = { it.listId }) { row ->
+        QuickListRow(
+          row = row,
+          relativeTime = if (row.date > 0L) {
+            DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
+          } else {
+            ""
+          },
+          onOpen = {
+            val host = activity as? Activity ?: return@QuickListRow
+            PetasosMotion.haptic(host.window.decorView)
+            MainNavigator.get(host).goToConversation(
+              row.recipientId,
+              row.threadId,
+              ThreadTable.DistributionTypes.DEFAULT,
+              -1
+            )
+          },
+          onPhoto = {
+            context.startActivity(QuickListMembersActivity.intent(context, row.listId))
+          },
+          onEdit = { editListId = row.listId }
+        )
+      }
     }
   }
 }
@@ -1033,7 +1068,8 @@ private fun QuickListRow(
   row: org.thoughtcrime.securesms.database.QuickSendTable.QuickListChat,
   relativeTime: String,
   onOpen: () -> Unit,
-  onPhoto: () -> Unit
+  onPhoto: () -> Unit,
+  onEdit: () -> Unit
 ) {
   Row(
     modifier = Modifier
@@ -1070,6 +1106,9 @@ private fun QuickListRow(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
+        }
+        TextButton(onClick = onEdit) {
+          Text(stringResource(R.string.QuickSend__edit))
         }
       }
       Spacer(modifier = Modifier.height(4.dp))
