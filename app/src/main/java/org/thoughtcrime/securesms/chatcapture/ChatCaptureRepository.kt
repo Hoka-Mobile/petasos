@@ -9,6 +9,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.util.ImageMetadataSanitizer
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.conversation.ConversationMessage
@@ -149,6 +150,7 @@ class ChatCaptureRepository(private val context: Context) {
           FileOutputStream(dest).use { output -> input.copyTo(output) }
         }
         if (dest.length() > 0L) {
+          stripCopiedImage(dest, type)
           copied += dest.absolutePath to type
         } else {
           dest.delete()
@@ -159,5 +161,17 @@ class ChatCaptureRepository(private val context: Context) {
       }
     }
     return copied
+  }
+
+  /** Drops EXIF, comments, and the ICC profile from the private copy. Pixels stay. */
+  private fun stripCopiedImage(dest: File, type: String) {
+    val original = dest.readBytes()
+    val sanitized = ImageMetadataSanitizer.stripOsIdentifyingMetadata(
+      ImageMetadataSanitizer.stripPrivacyMetadata(original, type),
+      type
+    )
+    if (!sanitized.contentEquals(original)) {
+      FileOutputStream(dest).use { output -> output.write(sanitized) }
+    }
   }
 }

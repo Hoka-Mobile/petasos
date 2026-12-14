@@ -80,11 +80,20 @@ offers *Clear probe history*.
 
 **Setting:** Strip image OS identifiers
 
-When enabled, outbound images are forced through an sRGB re-encode when
-compressed, and ICC / vendor color-profile chunks are stripped from JPEG, PNG,
-and WebP payloads (including skip-transform and “already small enough” paths).
-This prevents OEM ICC profiles (for example Google Display P3 tags) from
-identifying the sender’s OS or device family after EXIF has already been removed.
+When enabled (the default), outbound images are forced through an sRGB re-encode
+when compressed, and ICC / vendor color-profile chunks are stripped from JPEG,
+PNG, and WebP payloads (including skip-transform and “already small enough”
+paths). This prevents OEM ICC profiles (for example Google Display P3 tags)
+from identifying the sender’s OS or device family.
+
+EXIF, XMP, IPTC, and comments are removed from JPEG, PNG, and WebP that are
+sent without a re-encode, including location. GIF comments are removed too.
+A non-normal JPEG orientation is kept as a one-tag EXIF segment. This metadata
+strip runs even when the color-profile switch is off. Chat-capture copies of
+those images are stripped the same way, including the color profile. The
+pixels of the photo are not changed. HEIC that is actually re-encoded becomes
+a JPEG without the original EXIF; this pass does not rewrite a HEIC container
+that skipped re-encoding.
 
 ## Performance: muted group media
 

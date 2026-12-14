@@ -1,0 +1,7 @@
+version: 8.36.3-22
+date: 2026-12-15
+tag: v8.36.3-22
+highlights: stable-8.36.3-22
+
+topic: image metadata
+Photos sent without a re-encode drop EXIF, XMP, IPTC, and comments, including location. The color profile is still removed. Chat captures store those photos the same way.

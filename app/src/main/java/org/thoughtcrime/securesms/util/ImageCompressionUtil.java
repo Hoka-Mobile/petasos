@@ -159,8 +159,10 @@ public final class ImageCompressionUtil {
     uploadBitmap.compress(format, quality, output);
 
     byte[] data = output.toByteArray();
+    String outputMime = compressFormatToMimeType(format);
+    data = ImageMetadataSanitizer.stripPrivacyMetadata(data, outputMime);
     if (stripOsIdentifiers) {
-      data = ImageMetadataSanitizer.stripOsIdentifyingMetadata(data, compressFormatToMimeType(format));
+      data = ImageMetadataSanitizer.stripOsIdentifyingMetadata(data, outputMime);
     }
 
     int width = uploadBitmap.getWidth();

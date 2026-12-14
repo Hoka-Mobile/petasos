@@ -184,7 +184,7 @@ public final class AttachmentCompressionJob extends BaseJob {
 
     if (transformProperties.shouldSkipTransform()) {
       Log.i(TAG, "Skipping transform at the direction of the TransformProperties.");
-      // Still strip ICC / OS-identifying color-profile metadata from images.
+      // Still strip EXIF and, when enabled, ICC / OS-identifying color profiles.
       sanitizeImageMetadata(database, databaseAttachment, source);
       setOutputData(Objects.requireNonNull(ownerIdentity).getBytes(java.nio.charset.StandardCharsets.UTF_8));
       return;
@@ -450,18 +450,14 @@ public final class AttachmentCompressionJob extends BaseJob {
   }
 
   /**
-   * Strips ICC / color-profile chunks that can identify the sender OS or OEM from
-   * image attachments that are not going through a full re-encode.
+   * Strips EXIF, XMP, IPTC, and comments from image attachments that are not
+   * re-encoded. ICC profiles are removed as well when that setting is on.
    */
   private void sanitizeImageMetadata(@NonNull AttachmentTable attachmentDatabase,
                                      @NonNull DatabaseAttachment attachment,
                                      @NonNull AttachmentTable.DataFileInfo source)
       throws UndeliverableMessageException, StaleVersionException
   {
-    if (!SignalStore.molly().getStripOutboundImageOsIdentifiers()) {
-      return;
-    }
-
     if (!MediaUtil.isImageType(attachment.contentType) || attachment.isSticker()) {
       return;
     }
@@ -474,12 +470,15 @@ public final class AttachmentCompressionJob extends BaseJob {
         buffer.write(chunk, 0, read);
       }
       byte[] original = buffer.toByteArray();
-      byte[] sanitized = ImageMetadataSanitizer.stripOsIdentifyingMetadata(original, attachment.contentType);
+      byte[] sanitized = ImageMetadataSanitizer.stripPrivacyMetadata(original, attachment.contentType);
+      if (SignalStore.molly().getStripOutboundImageOsIdentifiers()) {
+        sanitized = ImageMetadataSanitizer.stripOsIdentifyingMetadata(sanitized, attachment.contentType);
+      }
       if (Arrays.equals(original, sanitized)) {
         return;
       }
 
-      Log.i(TAG, "Stripped OS-identifying image color-profile metadata from attachment " + attachmentId);
+      Log.i(TAG, "Stripped outbound image metadata from attachment " + attachmentId);
       try (MediaStream converted = new MediaStream(new ByteArrayInputStream(sanitized),
                                                    attachment.contentType,
                                                    attachment.width,

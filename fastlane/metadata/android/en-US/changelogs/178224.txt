@@ -1,0 +1,3 @@
+- Photos you send drop location and other metadata, not only the color profile.
+- Chat captures store those photos the same way.
+- A capture still stays in Petasos, not in the gallery.
