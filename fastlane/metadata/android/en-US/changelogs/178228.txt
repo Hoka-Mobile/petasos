@@ -1,0 +1,2 @@
+- A stored review shows +rep or -rep once.
+- A Signal or Molly +rep or -rep with one group @mention is saved and shown on that person's profile.

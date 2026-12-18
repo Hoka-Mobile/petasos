@@ -6,7 +6,7 @@
 
 A Signal-compatible Android messenger. Messages and calls still use the Signal protocol. The local database is still passphrase-encrypted, the same model Molly uses. The extras below stay out of the way of an ordinary chat: a capture stays in the app, a photo you send drops identifying metadata, and a review reads as a normal sentence.
 
-Latest APK: [v8.36.3-25 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-25) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
+Latest APK: [v8.36.3-26 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-26) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
 
 <p align="center">
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22im.petasos.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHoka-Mobile%2Fpetasos%22%2C%22author%22%3A%22Hoka-Mobile%22%2C%22name%22%3A%22Petasos%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Epetasos-pixel8-arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="56"></a>
@@ -32,7 +32,7 @@ A normal send re-encodes the photo, which drops EXIF. A photo that skips re-enco
 
 ## Group reviews
 
-In a group, a message that starts with `+rep` or `-rep` and tags one person is a review. **Tag someone** sits above the message field while that prefix is there. The person can be a contact who is not in the group. The sentence stays ordinary text, for example `+rep Alex paid the same day`. Signal and Molly show that sentence with no UUID and no hidden characters. The tagged person's Signal UUID is carried only in a Petasos body range inside the encrypted payload. This phone stores the review (who wrote it, plus or minus, the text, the group, and the time). Open that person's profile and the reviews are directly above Groups in common. A `+rep` row has a slight green tint. A `-rep` row has a slight red tint. A `+rep` or `-rep` with no tag is a normal message and is not stored as a review.
+In a group, a message that starts with `+rep` or `-rep` and tags one person is a review. **Tag someone** sits above the message field while that prefix is there. The person can be a contact who is not in the group. The sentence stays ordinary text, for example `+rep Alex paid the same day`. Signal and Molly show that sentence with no UUID and no hidden characters. A review written in Petasos carries the tagged person's Signal UUID in a Petasos body range. A review written in Signal or Molly with a normal group @mention of one member is stored the same way. The text on screen stays whatever was typed. The prefix is shown once on the profile. This phone stores the review (who wrote it, plus or minus, the text, the group, and the time). Open that person's profile and the reviews are directly above Groups in common. A `+rep` row has a slight green tint. A `-rep` row has a slight red tint. A `+rep` or `-rep` with no tag is a normal message and is not stored as a review.
 
 ## Quick lists
 

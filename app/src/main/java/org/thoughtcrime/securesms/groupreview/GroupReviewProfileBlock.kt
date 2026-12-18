@@ -69,14 +69,9 @@ private fun ReviewLine(review: PetasosGroupReviewTable.Review) {
       DateUtils.FORMAT_ABBREV_RELATIVE
     ).toString()
   }
-  val mark = if (review.polarity > 0) {
-    stringResource(R.string.GroupReview__positive)
-  } else {
-    stringResource(R.string.GroupReview__negative)
-  }
   val tint = if (review.polarity > 0) Color(0x1A2E7D32) else Color(0x1AC62828)
   Text(
-    text = stringResource(R.string.GroupReview__profile_line, mark, review.body, sender, group, whenText),
+    text = stringResource(R.string.GroupReview__profile_line, review.body, sender, group, whenText),
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurface,
     modifier = Modifier

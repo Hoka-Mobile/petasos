@@ -1,0 +1,7 @@
+version: 8.36.3-26
+date: 2026-12-18
+tag: v8.36.3-26
+highlights: stable-8.36.3-26
+
+topic: group reviews
+A stored review shows +rep or -rep once. A Signal or Molly message that starts with +rep or -rep and @mentions one group member is stored as a review. The text stays as typed.

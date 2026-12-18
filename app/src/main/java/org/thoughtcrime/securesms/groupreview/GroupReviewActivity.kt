@@ -105,13 +105,12 @@ private fun ReviewRow(review: PetasosGroupReviewTable.Review) {
   val whenText = remember(review.sentAt) {
     DateUtils.getRelativeTimeSpanString(review.sentAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
   }
-  val mark = if (review.polarity > 0) stringResource(R.string.GroupReview__positive) else stringResource(R.string.GroupReview__negative)
   Column {
     ListItem(
       headlineContent = { Text(review.body, color = MaterialTheme.colorScheme.onSurface) },
       supportingContent = {
         Text(
-          text = stringResource(R.string.GroupReview__row, mark, sender, group, whenText),
+          text = stringResource(R.string.GroupReview__row, sender, group, whenText),
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
       }
