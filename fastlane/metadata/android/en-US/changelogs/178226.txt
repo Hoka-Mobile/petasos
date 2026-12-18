@@ -1,0 +1,2 @@
+- +rep and -rep in a group can tag one person. Tap the name to see reviews stored on this phone.
+- Group cards describe membership and safety-number updates instead of saying Media message.

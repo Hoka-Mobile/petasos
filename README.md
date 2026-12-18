@@ -6,7 +6,7 @@
 
 A Signal-compatible Android messenger. Messages and calls still use the Signal protocol. The local database is still passphrase-encrypted, the same model Molly uses. The extra pieces are privacy controls that stay out of the way: a chat capture stays in the app, and the timing and image leaks below are handled in settings that are already on.
 
-Latest APK: [v8.36.3-23 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-23) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
+Latest APK: [v8.36.3-24 arm64-v8a](https://github.com/Hoka-Mobile/petasos/releases/tag/v8.36.3-24) · source: this repository · licence: [AGPL-3.0-only](LICENSE)
 
 <p align="center">
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22im.petasos.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHoka-Mobile%2Fpetasos%22%2C%22author%22%3A%22Hoka-Mobile%22%2C%22name%22%3A%22Petasos%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Epetasos-pixel8-arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="56"></a>

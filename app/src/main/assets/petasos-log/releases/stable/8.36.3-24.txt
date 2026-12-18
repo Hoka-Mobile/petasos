@@ -1,0 +1,7 @@
+version: 8.36.3-24
+date: 2026-12-18
+tag: v8.36.3-24
+highlights: stable-8.36.3-24
+
+topic: group reviews
+A group message that starts with +rep or -rep and tags one person is a review. The text stays plain. Tap the name to see reviews stored on this phone. Group cards describe membership and safety-number updates instead of saying Media message.

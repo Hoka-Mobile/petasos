@@ -3307,6 +3307,8 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
       AppDependencies.databaseObserver.notifyStoryObservers(threads.getRecipientIdForThreadId(threadId)!!)
     }
 
+    org.thoughtcrime.securesms.groupreview.GroupReviewStore.remember(messageId)
+
     return Optional.of(
       InsertResult(
         messageId = messageId,
@@ -3788,6 +3790,7 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     }
 
     TrimThreadJob.enqueueAsync(threadId)
+    org.thoughtcrime.securesms.groupreview.GroupReviewStore.remember(messageId)
 
     return InsertResult(
       messageId = messageId,
@@ -5398,6 +5401,32 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     return readableDatabase
       .rawQuery(SNIPPET_QUERY, buildArgs(threadId))
       .readToSingleObject { it.requireLong(TYPE) } ?: throw NoSuchMessageException("no message")
+  }
+
+  /** Latest chat message that is not a membership or safety-number update. */
+  fun latestNonStatusPreview(threadId: Long): MessageRecord? {
+    return readableDatabase
+      .select(ID)
+      .from(TABLE_NAME)
+      .where(
+        """
+          $THREAD_ID = ? AND
+          ($TYPE & ${MessageTypes.GROUP_UPDATE_BIT}) = 0 AND
+          ($TYPE & ${MessageTypes.GROUP_LEAVE_BIT}) = 0 AND
+          ($TYPE & ${MessageTypes.KEY_EXCHANGE_IDENTITY_UPDATE_BIT}) = 0 AND
+          ($TYPE & ${MessageTypes.KEY_EXCHANGE_IDENTITY_VERIFIED_BIT}) = 0 AND
+          ($TYPE & ${MessageTypes.KEY_EXCHANGE_IDENTITY_DEFAULT_BIT}) = 0 AND
+          $STORY_TYPE = 0 AND
+          $PARENT_STORY_ID <= 0 AND
+          $SCHEDULED_DATE = -1 AND
+          $LATEST_REVISION_ID IS NULL
+        """.trimIndent(),
+        threadId
+      )
+      .orderBy("$DATE_RECEIVED DESC")
+      .limit(1)
+      .run()
+      .readToSingleObject { cursor -> getMessageRecord(cursor.requireLong(ID)) }
   }
 
   @Throws(NoSuchMessageException::class)

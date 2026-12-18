@@ -34,6 +34,17 @@ public final class ThreadBodyUtil {
   }
 
   public static @NonNull ThreadBody getFormattedBodyFor(@NonNull Context context, @NonNull MessageRecord record) {
+    if (record.isGroupUpdate() || record.isGroupQuit() || record.isIdentityUpdate() || record.isIdentityVerified() || record.isIdentityDefault()) {
+      try {
+        String text = record.getDisplayBody(context).toString().replace('\n', ' ').trim();
+        if (!text.isEmpty() && !text.equals(context.getString(R.string.ThreadRecord_media_message))) {
+          return new ThreadBody(text);
+        }
+      } catch (RuntimeException e) {
+        Log.w(TAG, "Could not describe a group update for the chat card", e);
+      }
+    }
+
     if (record.isMms()) {
       return getFormattedBodyForMms(context, (MmsMessageRecord) record, null);
     }

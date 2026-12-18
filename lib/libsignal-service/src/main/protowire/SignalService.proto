@@ -1031,6 +1031,8 @@ message BodyRange {
     string mentionAci = 3;
     Style style = 4;
     bytes mentionAciBinary = 5; // 16-byte UUID
+    // PETASOS: tagged person on a +rep/-rep review. Unknown to Signal and Molly, so they show the body text unchanged.
+    string petasosReviewAci = 6;
   }
 }
 

@@ -531,6 +531,8 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
       }
     }
 
+    org.thoughtcrime.securesms.groupreview.GroupReviewClicks.apply(messageBody, conversationMessage.messageRecord)
+
     MentionAnnotation.getMentionAnnotations(messageBody).forEach { annotation ->
       messageBody.setSpan(
         MentionClickableSpan(RecipientId.from(annotation.value)),

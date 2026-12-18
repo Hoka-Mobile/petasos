@@ -83,6 +83,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
   val petasosNotesTable: PetasosNotesTable = PetasosNotesTable(context, this) // PETASOS: on-device notes
   val petasosChatCaptureTable: PetasosChatCaptureTable = PetasosChatCaptureTable(context, this) // PETASOS: local chat captures
   val quickSendTable: QuickSendTable = QuickSendTable(context, this) // PETASOS: quick-send lists and saved messages
+  val groupReviewTable: PetasosGroupReviewTable = PetasosGroupReviewTable(context, this) // PETASOS: local group reviews
 
   override fun onOpen(db: net.zetetic.database.sqlcipher.SQLiteDatabase) {
     db.setForeignKeyConstraintsEnabled(true)
@@ -149,6 +150,8 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     executeStatements(db, PetasosNotesTable.CREATE_TABLES) // PETASOS: on-device notes
     executeStatements(db, PetasosChatCaptureTable.CREATE_TABLES) // PETASOS: local chat captures
     executeStatements(db, QuickSendTable.CREATE_TABLES) // PETASOS: quick-send lists and saved messages
+    db.execSQL(PetasosGroupReviewTable.CREATE_TABLE) // PETASOS: local group reviews
+    db.execSQL(PetasosGroupReviewTable.CREATE_INDEX)
 
     executeStatements(db, RecipientTable.CREATE_INDEXS)
     executeStatements(db, MessageTable.CREATE_INDEXS)
@@ -476,6 +479,12 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     @get:JvmName("quickSends")
     val quickSends: QuickSendTable
       get() = instance!!.quickSendTable
+
+    /** PETASOS: group reviews collected on this phone. */
+    @get:JvmStatic
+    @get:JvmName("groupReviews")
+    val groupReviews: PetasosGroupReviewTable
+      get() = instance!!.groupReviewTable
 
     @get:JvmStatic
     @get:JvmName("notificationProfiles")

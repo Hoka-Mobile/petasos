@@ -1785,6 +1785,8 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       }
     }
 
+    org.thoughtcrime.securesms.groupreview.GroupReviewClicks.apply(messageBody, messageRecord);
+
     List<Annotation> mentionAnnotations = MentionAnnotation.getMentionAnnotations(messageBody);
     for (Annotation annotation : mentionAnnotations) {
       messageBody.setSpan(new RecipientClickableSpan(RecipientId.from(annotation.getValue())), messageBody.getSpanStart(annotation), messageBody.getSpanEnd(annotation), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

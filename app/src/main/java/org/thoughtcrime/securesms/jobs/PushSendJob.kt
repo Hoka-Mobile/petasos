@@ -510,6 +510,9 @@ abstract class PushSendJob protected constructor(parameters: Parameters) : BaseJ
 
     return bodyRanges.ranges.map { range ->
       val builder = BodyRange.Builder().start(range.start).length(range.length)
+      if (!range.petasosReviewAci.isNullOrBlank()) {
+        return@map builder.petasosReviewAci(range.petasosReviewAci).build()
+      }
       when (range.style) {
         BodyRangeList.BodyRange.Style.BOLD -> builder.style(BodyRange.Style.BOLD)
         BodyRangeList.BodyRange.Style.ITALIC -> builder.style(BodyRange.Style.ITALIC)

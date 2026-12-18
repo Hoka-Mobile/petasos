@@ -291,6 +291,13 @@ private fun BodyRangeList.toProto(): Either<DataMessageError, List<BodyRange>> =
   }
 
   ranges.map { range ->
+    if (!range.petasosReviewAci.isNullOrBlank()) {
+      return@map BodyRange(
+        start = range.start,
+        length = range.length,
+        petasosReviewAci = range.petasosReviewAci
+      )
+    }
     val style = when (range.style) {
       BodyRangeList.BodyRange.Style.BOLD -> BodyRange.Style.BOLD
       BodyRangeList.BodyRange.Style.ITALIC -> BodyRange.Style.ITALIC

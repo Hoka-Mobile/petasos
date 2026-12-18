@@ -220,7 +220,7 @@ class DatabaseGroupsVisualThreadSource(context: Context) : GroupsVisualThreadSou
         threadId = thread.threadId,
         recipientId = recipient.id,
         title = recipient.getDisplayName(context),
-        snippet = thread.body.orEmpty(),
+        snippet = GroupCardPreview.text(context, thread),
         snippetSenderId = thread.individualRecipientId.takeUnless { it.isUnknown },
         unreadCount = thread.unreadCount,
         unreadMentions = thread.unreadSelfMentionsCount,

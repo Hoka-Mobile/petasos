@@ -47,7 +47,16 @@ fun List<BodyRange>?.toBodyRangeList(): BodyRangeList? {
       BodyRange.Style.MONOSPACE -> style = BodyRangeList.BodyRange.Style.MONOSPACE
       else -> Unit
     }
-    if (style != null) {
+    val reviewAci = bodyRange.petasosReviewAci
+    val start = bodyRange.start
+    val length = bodyRange.length
+    if (!reviewAci.isNullOrBlank() && start != null && length != null) {
+      builder.ranges += BodyRangeList.BodyRange(
+        start = start,
+        length = length,
+        petasosReviewAci = reviewAci
+      )
+    } else if (style != null) {
       builder.addStyle(style, bodyRange.start!!, bodyRange.length!!)
     }
   }

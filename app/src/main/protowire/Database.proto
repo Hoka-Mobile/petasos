@@ -107,10 +107,11 @@ message BodyRangeList {
         int32 length = 2;
 
         oneof associatedValue {
-            string mentionUuid = 3;
-            Style  style       = 4;
-            string link        = 5;
-            Button button      = 6;
+            string mentionUuid       = 3;
+            Style  style             = 4;
+            string link              = 5;
+            Button button            = 6;
+            string petasosReviewAci  = 7;
         }
     }
 

@@ -8,7 +8,9 @@ package org.thoughtcrime.securesms.conversation.v2
 import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.ActivityOptions
+import androidx.activity.result.contract.ActivityResultContracts
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -600,6 +602,13 @@ class ConversationFragment :
   private val doubleTapToEditDebouncer = DoubleClickDebouncer(200)
   private val recentEmojis: RecentEmojiStore by lazy { RecentEmojiStore(AppDependencies.application, RecentEmojiStore.RECENT_STORAGE_KEY) }
   private val nicknameEditActivityLauncher = registerForActivityResult(NicknameActivity.Contract()) {}
+  private val reviewTargetLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+    val id = result.data?.getLongExtra(org.thoughtcrime.securesms.groupreview.GroupReviewContactActivity.EXTRA_RECIPIENT_ID, -1L) ?: -1L
+    if (id > 0L) {
+      applyReviewTarget(org.thoughtcrime.securesms.recipients.Recipient.resolved(org.signal.core.models.recipients.RecipientId.from(id)))
+    }
+  }
   private val handler = Handler(Looper.getMainLooper())
 
   private lateinit var layoutManager: ConversationLayoutManager
@@ -2015,6 +2024,55 @@ class ConversationFragment :
       .observeOn(AndroidSchedulers.mainThread())
       .subscribe { r: InlineQueryReplacement -> composeText.replaceText(r) }
       .addTo(disposables)
+
+    installReviewTagButton()
+  }
+
+  private fun installReviewTagButton() {
+    val row = composeText.parent as? ViewGroup ?: return
+    val host = row.parent as? ViewGroup ?: return
+    val button = com.google.android.material.button.MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle)
+    button.text = getString(R.string.GroupReview__tag_person)
+    button.visibility = android.view.View.GONE
+    button.setOnClickListener {
+      reviewTargetLauncher.launch(org.thoughtcrime.securesms.groupreview.GroupReviewContactActivity.intent(requireContext()))
+    }
+    host.addView(button, host.indexOfChild(row).coerceAtLeast(0))
+    composeText.addTextChangedListener(object : TextWatcher {
+      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+      override fun afterTextChanged(s: android.text.Editable?) {
+        val group = viewModel.recipientSnapshot?.isGroup == true
+        val text = s?.toString().orEmpty()
+        val tagged = org.thoughtcrime.securesms.groupreview.GroupReviewRules.tags(s).isNotEmpty()
+        button.visibility = if (group && org.thoughtcrime.securesms.groupreview.GroupReviewRules.polarity(text) != null && !tagged) {
+          android.view.View.VISIBLE
+        } else {
+          android.view.View.GONE
+        }
+      }
+    })
+  }
+
+  private fun applyReviewTarget(recipient: org.thoughtcrime.securesms.recipients.Recipient) {
+    if (!recipient.aci.isPresent) return
+    val aci = recipient.requireAci().toString()
+    val name = recipient.getDisplayName(requireContext()).ifBlank { return }
+    val editable = composeText.editableText ?: return
+    val insert = org.thoughtcrime.securesms.groupreview.GroupReviewRules.insertName(editable.toString(), name) ?: return
+    editable.replace(0, editable.length, insert.text)
+    org.thoughtcrime.securesms.groupreview.GroupReviewRules.mark(editable, insert.nameStart, insert.nameEnd, aci)
+  }
+
+  private fun withReviewRange(body: String, existing: org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList?): org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList? {
+    val editable = composeText.editableText ?: return existing
+    val raw = editable.toString()
+    if (raw.trim() != body.trim()) return existing
+    val trimStart = raw.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+    val range = org.thoughtcrime.securesms.groupreview.GroupReviewRules.rangeForSend(editable, trimStart, body.trim()) ?: return existing
+    val builder = existing?.newBuilder() ?: org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList.Builder()
+    builder.ranges += range
+    return builder.build()
   }
 
   private fun presentPinnedMessage(pinnedMessages: List<ConversationMessage>, hasWallpaper: Boolean) {
@@ -3069,14 +3127,16 @@ class ConversationFragment :
       return
     }
 
+    val rangesToSend = withReviewRange(body, bodyRanges)
+
     val quickListId = viewModel.recipientSnapshot?.let { SignalDatabase.quickSends.listIdForRecipient(it.id) }
     if (quickListId != null) {
-      confirmQuickListSend(quickListId, body.toString(), bodyRanges, slideDeck, preUploadResults, clearCompose)
+      confirmQuickListSend(quickListId, body.toString(), rangesToSend, slideDeck, preUploadResults, clearCompose)
       return
     }
 
     if (viewModel.recipientSnapshot?.isSelf == true) {
-      forwardNoteToList(body.toString(), bodyRanges, slideDeck, preUploadResults, clearCompose)
+      forwardNoteToList(body.toString(), rangesToSend, slideDeck, preUploadResults, clearCompose)
       return
     }
 
@@ -3096,7 +3156,7 @@ class ConversationFragment :
       messageToEdit = messageToEdit,
       quote = quote,
       mentions = mentions,
-      bodyRanges = bodyRanges,
+      bodyRanges = rangesToSend,
       contacts = contacts,
       linkPreviews = if (org.thoughtcrime.securesms.journey.PetasosJourneyCodec.hasJourneyTrailer(body.toString())) {
         emptyList()
