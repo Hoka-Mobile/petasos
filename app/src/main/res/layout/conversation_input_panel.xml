@@ -52,6 +52,17 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/button_toggle"
         app:layout_constraintStart_toEndOf="@id/input_panel_exit_edit_mode"
+        app:layout_constraintTop_toBottomOf="@id/review_tag_button" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/review_tag_button"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:text="@string/GroupReview__tag_person"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/input_panel_sticker_suggestion" />
 
     <androidx.appcompat.widget.AppCompatTextView

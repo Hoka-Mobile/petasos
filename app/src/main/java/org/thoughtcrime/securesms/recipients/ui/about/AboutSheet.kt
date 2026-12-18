@@ -123,6 +123,7 @@ class AboutSheet : ComposeBottomSheetDialogFragment() {
         systemContact = recipient.isSystemContact,
         hasUsernameOrSharedName = recipient.hasUsernameOrSharedName,
         groupsInCommon = state.groupsInCommonCount,
+        targetAci = recipient.aci.orElse(null)?.toString(),
         note = recipient.note ?: "",
         memberLabel = state.memberLabel,
         canEditMemberLabel = state.canEditMemberLabel
@@ -191,6 +192,7 @@ private data class AboutModel(
   val systemContact: Boolean,
   val hasUsernameOrSharedName: Boolean = false,
   val groupsInCommon: Int,
+  val targetAci: String? = null,
   val note: String,
   val memberLabel: MemberLabel? = null,
   val canEditMemberLabel: Boolean = false
@@ -339,6 +341,8 @@ private fun Content(
     }
 
     if (!model.isSelf) {
+      org.thoughtcrime.securesms.groupreview.GroupReviewProfileBlock(model.targetAci)
+
       val groupsInCommonText = if (model.groupsInCommon > 0) {
         pluralStringResource(id = R.plurals.AboutSheet__d_groups_in, model.groupsInCommon, model.groupsInCommon)
       } else {

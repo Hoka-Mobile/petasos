@@ -1,0 +1,7 @@
+version: 8.36.3-25
+date: 2026-12-18
+tag: v8.36.3-25
+highlights: stable-8.36.3-25
+
+topic: group reviews
+The review tag button sits above the message field. Reviews are on a person's profile, above Groups in common. +rep is tinted green and -rep is tinted red.

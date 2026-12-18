@@ -2029,15 +2029,10 @@ class ConversationFragment :
   }
 
   private fun installReviewTagButton() {
-    val row = composeText.parent as? ViewGroup ?: return
-    val host = row.parent as? ViewGroup ?: return
-    val button = com.google.android.material.button.MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle)
-    button.text = getString(R.string.GroupReview__tag_person)
-    button.visibility = android.view.View.GONE
+    val button = binding.conversationInputPanel.reviewTagButton
     button.setOnClickListener {
       reviewTargetLauncher.launch(org.thoughtcrime.securesms.groupreview.GroupReviewContactActivity.intent(requireContext()))
     }
-    host.addView(button, host.indexOfChild(row).coerceAtLeast(0))
     composeText.addTextChangedListener(object : TextWatcher {
       override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
       override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit

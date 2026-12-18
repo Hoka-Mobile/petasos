@@ -203,6 +203,11 @@ fun IndividualSettingsScreen(
     )
 
     badgeSection(state)
+    item {
+      org.thoughtcrime.securesms.groupreview.GroupReviewProfileBlock(
+        state.recipient.aci.orElse(null)?.toString()
+      )
+    }
     groupsInCommonSection(state, onEvent)
 
     if (state.canModifyBlockedState) {

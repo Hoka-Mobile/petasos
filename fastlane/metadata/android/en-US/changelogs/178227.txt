@@ -1,0 +1,3 @@
+- The review tag button sits above the message field.
+- Reviews are on a person's profile, above Groups in common.
+- The README matches quick lists, chat captures, image stripping, keyword alerts, search help, and reviews.

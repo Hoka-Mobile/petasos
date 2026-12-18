@@ -5,11 +5,16 @@
 
 package org.thoughtcrime.securesms.groupreview
 
+import android.content.ContextWrapper
 import android.text.Spannable
 import android.text.TextPaint
 import android.text.style.ClickableSpan
 import android.view.View
+import androidx.fragment.app.FragmentActivity
+import org.signal.core.models.ServiceId.ACI
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.recipients.ui.bottomsheet.RecipientBottomSheetDialogFragment
 
 /** Makes the tagged name in a review tappable. The characters stay the display name. */
 object GroupReviewClicks {
@@ -26,9 +31,21 @@ object GroupReviewClicks {
     body.setSpan(NameSpan(aci), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
+  private fun android.content.Context.findFragmentActivity(): FragmentActivity? {
+    var current = this
+    while (current is ContextWrapper) {
+      if (current is FragmentActivity) return current
+      current = current.baseContext
+    }
+    return null
+  }
+
   private class NameSpan(private val aci: String) : ClickableSpan() {
     override fun onClick(widget: View) {
-      widget.context.startActivity(GroupReviewActivity.intent(widget.context, aci))
+      val parsed = ACI.parseOrNull(aci) ?: return
+      val activity = widget.context.findFragmentActivity() ?: return
+      val recipient = Recipient.externalPush(parsed)
+      RecipientBottomSheetDialogFragment.show(activity.supportFragmentManager, recipient.id, null)
     }
 
     override fun updateDrawState(ds: TextPaint) {
