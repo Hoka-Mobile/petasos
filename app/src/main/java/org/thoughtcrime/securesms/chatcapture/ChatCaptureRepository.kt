@@ -21,30 +21,34 @@ import org.thoughtcrime.securesms.mms.PartAuthority
 import org.thoughtcrime.securesms.chatcapture.ChatCaptureReceipt
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.util.EncryptedStreamUtils
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Saves and loads chat captures. Copies image bytes into app-private files so the snapshot
- * survives if the original message is deleted. Never writes to the system gallery.
+ * Saves and loads chat captures. Copies image bytes into encrypted app-private files so the
+ * snapshot survives if the original message is deleted. Never writes to the system gallery.
  */
 class ChatCaptureRepository(private val context: Context) {
 
   companion object {
     private val TAG = Log.tag(ChatCaptureRepository::class.java)
     private const val DIR = "chat_captures"
+    private val IMAGE_MIGRATION_LOCK = Any()
   }
 
   suspend fun listCaptures(): List<ChatCaptureListItem> = withContext(Dispatchers.IO) {
+    migrateLegacyImages()
     SignalDatabase.petasosChatCaptures.getListItems()
   }
 
   suspend fun getCapture(id: Long): ChatCapture? = withContext(Dispatchers.IO) {
+    migrateLegacyImages()
     SignalDatabase.petasosChatCaptures.getCapture(id)
   }
 
   suspend fun deleteCapture(id: Long) = withContext(Dispatchers.IO) {
+    migrateLegacyImages()
     val capture = SignalDatabase.petasosChatCaptures.getCapture(id)
     SignalDatabase.petasosChatCaptures.deleteCapture(id)
     capture?.messages?.forEach { message ->
@@ -58,6 +62,7 @@ class ChatCaptureRepository(private val context: Context) {
     chatTitle: String,
     conversationMessages: List<ConversationMessage>
   ): Long = withContext(Dispatchers.IO) {
+    migrateLegacyImages()
     val you = context.getString(R.string.ChatCapture__you)
     File(context.filesDir, DIR).mkdirs()
     val drafts = conversationMessages
@@ -144,16 +149,13 @@ class ChatCaptureRepository(private val context: Context) {
         return@forEachIndexed
       }
       val type = slide.contentType ?: "image/*"
-      val dest = File(context.filesDir, "$DIR/${createdAt}_${record.id}_$index")
+      val dest = File(context.filesDir, "$DIR/${createdAt}_${record.id}_$index.enc")
       try {
-        PartAuthority.getAttachmentStream(context, slide.uri!!).use { input ->
-          FileOutputStream(dest).use { output -> input.copyTo(output) }
-        }
-        if (dest.length() > 0L) {
-          stripCopiedImage(dest, type)
+        val original = PartAuthority.getAttachmentStream(context, slide.uri!!).use { it.readBytes() }
+        val sanitized = sanitizeCopiedImage(original, type)
+        if (sanitized.isNotEmpty()) {
+          EncryptedStreamUtils.getOutputStream(context, dest).use { output -> output.write(sanitized) }
           copied += dest.absolutePath to type
-        } else {
-          dest.delete()
         }
       } catch (_: IOException) {
         Log.w(TAG, "Could not copy image for message id=${record.id}")
@@ -164,14 +166,65 @@ class ChatCaptureRepository(private val context: Context) {
   }
 
   /** Drops EXIF, comments, and the ICC profile from the private copy. Pixels stay. */
-  private fun stripCopiedImage(dest: File, type: String) {
-    val original = dest.readBytes()
-    val sanitized = ImageMetadataSanitizer.stripOsIdentifyingMetadata(
+  private fun sanitizeCopiedImage(original: ByteArray, type: String): ByteArray {
+    return ImageMetadataSanitizer.stripOsIdentifyingMetadata(
       ImageMetadataSanitizer.stripPrivacyMetadata(original, type),
       type
     )
-    if (!sanitized.contentEquals(original)) {
-      FileOutputStream(dest).use { output -> output.write(sanitized) }
-    }
   }
+
+  /**
+   * Capture images predate encrypted file storage. Encrypt each file before changing its database
+   * path, so an interruption leaves the original copy available for a later retry.
+   */
+  private fun migrateLegacyImages() = synchronized(IMAGE_MIGRATION_LOCK) {
+    val captureDirectory = File(context.filesDir, DIR)
+    val canonicalDirectory = captureDirectory.canonicalFile
+    val table = SignalDatabase.petasosChatCaptures
+    table.getImageFiles().forEach { (imageId, path) ->
+      val source = File(path)
+      if (source.name.endsWith(".enc")) {
+        return@forEach
+      }
+      if (!source.exists()) {
+        return@forEach
+      }
+      if (source.parentFile?.canonicalFile != canonicalDirectory) {
+        throw IOException("Capture image is outside the private capture directory")
+      }
+
+      val encrypted = File(source.parentFile, "${source.name}.enc")
+      val temporary = File(source.parentFile, "${encrypted.name}.tmp")
+      try {
+        source.inputStream().use { input ->
+          EncryptedStreamUtils.getOutputStream(context, temporary).use { output -> input.copyTo(output) }
+        }
+        if (encrypted.exists() && !encrypted.delete()) {
+          throw IOException("Could not replace migrated capture image")
+        }
+        if (!temporary.renameTo(encrypted)) {
+          throw IOException("Could not finalize migrated capture image")
+        }
+        if (!table.updateImagePath(imageId, encrypted.absolutePath)) {
+          encrypted.delete()
+          throw IOException("Could not update migrated capture image reference")
+        }
+        if (source.exists() && !source.delete()) {
+          throw IOException("Could not remove plaintext capture image")
+        }
+      } finally {
+        temporary.delete()
+      }
+    }
+
+    val referencedPaths = table.getImageFiles().mapTo(HashSet()) { it.second }
+    captureDirectory.listFiles().orEmpty()
+      .filter { !it.name.endsWith(".enc") && it.absolutePath !in referencedPaths }
+      .forEach { legacy ->
+        if (legacy.exists() && !legacy.delete()) {
+          throw IOException("Could not remove orphaned plaintext capture image")
+        }
+      }
+  }
+
 }

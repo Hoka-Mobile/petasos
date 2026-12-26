@@ -49,7 +49,18 @@ object ChatCaptureShare {
   ) {
     val file = ChatCaptureRules.shareFile(activity.cacheDir, capture.id, format)
     try {
-      val bitmap = render(activity, capture)
+      val images = withContext(Dispatchers.IO) {
+        capture.messages
+          .flatMap { it.images }
+          .map { it.filePath }
+          .distinct()
+          .associateWith { path -> decodeCaptureImage(activity, path) }
+      }
+      val bitmap = try {
+        render(activity, capture, images)
+      } finally {
+        images.values.forEach { it?.bitmap?.recycle() }
+      }
       withContext(Dispatchers.IO) {
         file.parentFile?.mkdirs()
         file.parentFile?.listFiles()?.forEach { existing ->
@@ -89,7 +100,11 @@ object ChatCaptureShare {
     }
   }
 
-  private suspend fun render(activity: ComponentActivity, capture: ChatCapture): Bitmap {
+  private suspend fun render(
+    activity: ComponentActivity,
+    capture: ChatCapture,
+    preloadedImages: Map<String, CaptureImageBitmap?>
+  ): Bitmap {
     val width = minOf(activity.resources.displayMetrics.widthPixels, ChatCaptureRules.MAX_SHARE_WIDTH_PX)
       .coerceAtLeast(1)
     return suspendCancellableCoroutine { continuation ->
@@ -100,7 +115,7 @@ object ChatCaptureShare {
         setContent {
           SignalTheme {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
-              ChatCaptureShareDocument(capture = capture)
+              ChatCaptureShareDocument(capture = capture, preloadedImages = preloadedImages)
             }
           }
         }

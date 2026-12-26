@@ -195,8 +195,8 @@ object CarelessWhisperClassifier {
 
 /**
  * One append-only probe event. [senderId] is a RecipientId's long value and must never be logged.
- * [sentTimestamp] is the envelope's sender timestamp, used only to recognise the same logical
- * event seen twice (redelivery, early-message-cache replay); it is not PII.
+ * [sentTimestamp] is the envelope's sender timestamp; it is not used for deduplication because
+ * the sender controls it. [envelopeId] is the server-assigned identity used to recognise redelivery.
  */
 data class CarelessWhisperProbeEvent(
   val senderId: Long,
@@ -206,6 +206,7 @@ data class CarelessWhisperProbeEvent(
   val weight: Int,
   val receiptSent: Boolean,
   val sentTimestamp: Long?,
+  val envelopeId: String?,
   val timestamp: Long
 ) {
   override fun toString(): String = "CarelessWhisperProbeEvent(kind=$kind, weight=$weight, isGroup=$isGroup, receiptSent=$receiptSent)"
@@ -219,8 +220,8 @@ interface CarelessWhisperProbeStore {
   /** Appends [event] and returns its row id. */
   fun insert(event: CarelessWhisperProbeEvent): Long
 
-  /** True if an event from [senderId] with [sentTimestamp] was already recorded. */
-  fun hasEventWithSentTimestamp(senderId: Long, sentTimestamp: Long): Boolean
+  /** True if an event from [senderId] with this server-assigned envelope id was already recorded. */
+  fun hasEventWithEnvelopeId(senderId: Long, envelopeId: String): Boolean
 
   /** Sum of stored weights for [senderId] with timestamp >= [sinceMs]. */
   fun sumWeightSince(senderId: Long, sinceMs: Long): Int
@@ -258,7 +259,7 @@ interface CarelessWhisperProbeStore {
  *
  *    These numbers are ours, not the paper's. They are deliberately high: a person removing a
  *    reaction or deleting a message late does this a handful of times a day at most, and
- *    duplicates of the same logical event (same sender + sent timestamp) count zero.
+ *    duplicate deliveries of the same envelope (same sender + server-assigned envelope id) count zero.
  */
 class CarelessWhisperDetector(
   private val store: CarelessWhisperProbeStore,
@@ -289,17 +290,18 @@ class CarelessWhisperDetector(
     isGroup: Boolean,
     kind: CarelessWhisperProbeKind,
     receiptSent: Boolean,
-    sentTimestamp: Long?
+    sentTimestamp: Long?,
+    envelopeId: String? = null
   ): CarelessWhisperAlert {
     val now = clock()
     maybePrune(now)
 
-    // Same logical event seen again: still recorded (we saw it), but it counts for nothing.
-    val duplicate = sentTimestamp != null && store.hasEventWithSentTimestamp(senderId, sentTimestamp)
+    // The sender controls sentTimestamp; only the server-assigned envelope id can identify redelivery.
+    val duplicate = envelopeId != null && store.hasEventWithEnvelopeId(senderId, envelopeId)
     val weight = if (duplicate) 0 else kind.burstWeight
 
     // Always persisted first (duplicates, pending, invalid and applied edits included) so history shows what we saw.
-    val rowId = store.insert(CarelessWhisperProbeEvent(senderId, threadId, isGroup, kind, weight, receiptSent, sentTimestamp, now))
+    val rowId = store.insert(CarelessWhisperProbeEvent(senderId, threadId, isGroup, kind, weight, receiptSent, sentTimestamp, envelopeId, now))
 
     if (duplicate || (weight <= 0 && !kind.isStealthy)) {
       return CarelessWhisperAlert.NONE

@@ -362,6 +362,20 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
     Log.i(TAG, "Deleted capture id=$captureId")
   }
 
+  fun getImageFiles(): List<Pair<Long, String>> {
+    return readableDatabase.query(IMAGE_TABLE, arrayOf(IMAGE_ID, IMAGE_PATH), null, null, null, null, null)
+      .readToList { cursor ->
+        cursor.requireLong(IMAGE_ID) to cursor.requireNonNullString(IMAGE_PATH)
+      }
+  }
+
+  fun updateImagePath(imageId: Long, filePath: String): Boolean {
+    val values = ContentValues().apply {
+      put(IMAGE_PATH, filePath)
+    }
+    return writableDatabase.update(IMAGE_TABLE, values, "$IMAGE_ID = ?", arrayOf(imageId.toString())) == 1
+  }
+
   private fun loadReactions(messageId: Long): List<ChatCaptureReaction> {
     return readableDatabase.query(
       REACTION_TABLE,

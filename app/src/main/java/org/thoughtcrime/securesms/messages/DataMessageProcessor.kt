@@ -267,7 +267,8 @@ object DataMessageProcessor {
         targetSentTimestamp = cwReaction.targetSentTimestamp ?: 0L,
         serverTimestamp = envelope.serverTimestamp,
         receiptSent = willSendDeliveryReceipt,
-        sentTimestamp = message.timestamp
+        sentTimestamp = message.timestamp,
+        envelopeId = UuidUtil.getStringUUID(envelope.serverGuid, envelope.serverGuidBinary)
       )
     } else if (hasRemoteDelete && !hasReaction) {
       CarelessWhisperMonitor.onRemoteDelete(
@@ -279,7 +280,8 @@ object DataMessageProcessor {
         targetSentTimestamp = message.delete?.targetSentTimestamp ?: 0L,
         serverTimestamp = envelope.serverTimestamp,
         receiptSent = willSendDeliveryReceipt,
-        sentTimestamp = message.timestamp
+        sentTimestamp = message.timestamp,
+        envelopeId = UuidUtil.getStringUUID(envelope.serverGuid, envelope.serverGuidBinary)
       )
     }
 

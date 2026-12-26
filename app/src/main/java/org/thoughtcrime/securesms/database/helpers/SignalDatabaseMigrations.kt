@@ -198,6 +198,7 @@ import org.thoughtcrime.securesms.database.helpers.migration.V339_AddMyMessageMe
 import org.thoughtcrime.securesms.database.helpers.migration.V340_AddQuickSendChat
 import org.thoughtcrime.securesms.database.helpers.migration.V341_AddPetasosChatCaptureReceipt
 import org.thoughtcrime.securesms.database.helpers.migration.V342_AddPetasosGroupReview
+import org.thoughtcrime.securesms.database.helpers.migration.V343_AddCarelessWhisperEnvelopeId
 import org.thoughtcrime.securesms.database.SQLiteDatabase as SignalSqliteDatabase
 
 /**
@@ -399,10 +400,11 @@ object SignalDatabaseMigrations {
     339 to V339_AddMyMessageMedia, // PETASOS: saved messages keep every original image
     340 to V340_AddQuickSendChat, // PETASOS: quick lists open as local group chats
     341 to V341_AddPetasosChatCaptureReceipt, // PETASOS: captured message receipt and time footer
-    342 to V342_AddPetasosGroupReview // PETASOS: local group reviews
+    342 to V342_AddPetasosGroupReview, // PETASOS: local group reviews
+    343 to V343_AddCarelessWhisperEnvelopeId // PETASOS: deduplicate probe events by envelope identity
   )
 
-  const val DATABASE_VERSION = 342
+  const val DATABASE_VERSION = 343
 
   // MOLLY: Optional additional migrations specific to Molly
   private val extraMigrations: List<Pair<Int, SignalDatabaseMigration>> = listOf(
