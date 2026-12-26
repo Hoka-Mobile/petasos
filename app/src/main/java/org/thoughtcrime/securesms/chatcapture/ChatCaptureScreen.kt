@@ -5,6 +5,8 @@
 
 package org.thoughtcrime.securesms.chatcapture
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -48,6 +50,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,19 +66,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.theme.LocalExtendedColors
 import org.signal.core.ui.compose.theme.NameColors
-import org.signal.glide.compose.GlideImage
-import org.signal.glide.compose.GlideImageScaleType
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
+import org.thoughtcrime.securesms.util.EncryptedStreamUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import org.signal.core.ui.R as CoreUiR
 
 @Composable
@@ -395,7 +400,7 @@ private fun CaptureReplay(
 }
 
 @Composable
-internal fun ChatCaptureShareDocument(capture: ChatCapture) {
+internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map<String, CaptureImageBitmap?>) {
   val isGroup by rememberRecipientField(capture.recipientId) { isGroup }
   val senderKeys = remember(capture.messages) {
     ChatCaptureRules.incomingSenderKeys(
@@ -425,7 +430,7 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture) {
         } else {
           ReplayBubble(
             message = message,
-            syncImages = true,
+            preloadedImages = preloadedImages,
             showTime = showsCaptureTime(capture.messages, index),
             showSenderName = isGroup && !message.isOutgoing,
             senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
@@ -587,7 +592,7 @@ internal fun ReplayUpdate(message: ChatCaptureMessage) {
 @Composable
 internal fun ReplayBubble(
   message: ChatCaptureMessage,
-  syncImages: Boolean = false,
+  preloadedImages: Map<String, CaptureImageBitmap?>? = null,
   showTime: Boolean = true,
   showSenderName: Boolean = !message.isOutgoing,
   senderNameColor: Color = MaterialTheme.colorScheme.primary
@@ -623,27 +628,22 @@ internal fun ReplayBubble(
             Spacer(modifier = Modifier.height(2.dp))
           }
           message.images.forEach { image ->
-            val ratio = remember(image.filePath) { photoRatio(image.filePath) }
+            val decoded = if (preloadedImages?.containsKey(image.filePath) == true) {
+              preloadedImages[image.filePath]
+            } else {
+              rememberCaptureImage(image.filePath)
+            }
+            val ratio = decoded?.aspectRatio ?: 1f
             val imageModifier = Modifier
               .fillMaxWidth()
               .aspectRatio(ratio)
               .clip(RoundedCornerShape(12.dp))
               .padding(bottom = 6.dp)
-            if (syncImages) {
-              val decoded = remember(image.filePath) { BitmapFactory.decodeFile(image.filePath) }
-              if (decoded != null) {
-                Image(
-                  bitmap = decoded.asImageBitmap(),
-                  contentDescription = null,
-                  contentScale = ContentScale.Fit,
-                  modifier = imageModifier
-                )
-              }
-            } else {
-              GlideImage(
-                model = File(image.filePath),
-                imageSize = DpSize(320.dp, 320.dp / ratio),
-                scaleType = GlideImageScaleType.FIT_CENTER,
+            if (decoded != null) {
+              Image(
+                bitmap = decoded.bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
                 modifier = imageModifier
               )
             }
@@ -714,11 +714,42 @@ private fun ReceiptMark(receipt: ChatCaptureReceipt) {
   )
 }
 
-private fun photoRatio(path: String): Float {
-  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-  BitmapFactory.decodeFile(path, bounds)
-  if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-    return 1f
+internal data class CaptureImageBitmap(
+  val bitmap: Bitmap,
+  val aspectRatio: Float
+)
+
+private const val CHAT_CAPTURE_SCREEN_TAG = "ChatCaptureScreen"
+
+@Composable
+private fun rememberCaptureImage(path: String): CaptureImageBitmap? {
+  val context = LocalContext.current
+  val image by produceState<CaptureImageBitmap?>(initialValue = null, key1 = path) {
+    value = withContext(Dispatchers.IO) {
+      try {
+        decodeCaptureImage(context, path)
+      } catch (e: IOException) {
+        Log.w(CHAT_CAPTURE_SCREEN_TAG, "Could not decrypt capture image", e)
+        null
+      }
+    }
   }
-  return bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
+  return image
+}
+
+internal fun decodeCaptureImage(context: Context, path: String): CaptureImageBitmap? {
+  val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  EncryptedStreamUtils.getInputStream(context, File(path)).use { BitmapFactory.decodeStream(it, null, options) }
+  if (options.outWidth <= 0 || options.outHeight <= 0) {
+    return null
+  }
+
+  var sampleSize = 1
+  while (maxOf(options.outWidth / sampleSize, options.outHeight / sampleSize) > 1024) {
+    sampleSize *= 2
+  }
+  val bitmap = EncryptedStreamUtils.getInputStream(context, File(path)).use { input ->
+    BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+  } ?: return null
+  return CaptureImageBitmap(bitmap, options.outWidth.toFloat() / options.outHeight)
 }

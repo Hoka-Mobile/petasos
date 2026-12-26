@@ -30,8 +30,8 @@ import org.thoughtcrime.securesms.util.CarelessWhisperProbeStore
  *   TABLE_CONTENT_BLOCKLIST) and are never written to logs.
  * - Rows are pruned after [org.thoughtcrime.securesms.util.CarelessWhisperDetector.RETENTION_MS].
  * - Stores no message body, emoji, ACI/e164 or name; names are resolved at display time.
- * - [WEIGHT] is the burst weight actually applied (0 for applied edits and for duplicates of an
- *   already-recorded logical event); [RECEIPT_SENT] is whether a client delivery receipt was enqueued.
+ * - [WEIGHT] is the burst weight actually applied (0 for applied edits and for true envelope
+ *   redeliveries); [RECEIPT_SENT] is whether a client delivery receipt was enqueued.
  *
  * Do not log [RECIPIENT_ID] values from this table.
  */
@@ -52,6 +52,7 @@ class CarelessWhisperProbeTable(context: Context, databaseHelper: SignalDatabase
     const val RECEIPT_SENT = "receipt_sent"
     const val ALERT = "alert"
     const val SENT_TIMESTAMP = "sent_timestamp"
+    const val ENVELOPE_ID = "envelope_id"
     const val TIMESTAMP = "timestamp"
 
     const val CREATE_TABLE = """
@@ -65,6 +66,7 @@ class CarelessWhisperProbeTable(context: Context, databaseHelper: SignalDatabase
         $RECEIPT_SENT INTEGER NOT NULL DEFAULT 0,
         $ALERT INTEGER NOT NULL DEFAULT 0,
         $SENT_TIMESTAMP INTEGER DEFAULT NULL,
+        $ENVELOPE_ID TEXT DEFAULT NULL,
         $TIMESTAMP INTEGER NOT NULL
       )
     """
@@ -73,7 +75,8 @@ class CarelessWhisperProbeTable(context: Context, databaseHelper: SignalDatabase
     val CREATE_INDEXES = arrayOf(
       "CREATE INDEX careless_whisper_probe_recipient_timestamp_index ON $TABLE_NAME ($RECIPIENT_ID, $TIMESTAMP)",
       "CREATE INDEX careless_whisper_probe_thread_index ON $TABLE_NAME ($THREAD_ID)",
-      "CREATE INDEX careless_whisper_probe_sent_timestamp_index ON $TABLE_NAME ($RECIPIENT_ID, $SENT_TIMESTAMP)"
+      "CREATE INDEX careless_whisper_probe_sent_timestamp_index ON $TABLE_NAME ($RECIPIENT_ID, $SENT_TIMESTAMP)",
+      "CREATE INDEX careless_whisper_probe_envelope_id_index ON $TABLE_NAME ($RECIPIENT_ID, $ENVELOPE_ID)"
     )
   }
 
@@ -111,6 +114,7 @@ class CarelessWhisperProbeTable(context: Context, databaseHelper: SignalDatabase
         WEIGHT to event.weight,
         RECEIPT_SENT to if (event.receiptSent) 1 else 0,
         SENT_TIMESTAMP to event.sentTimestamp,
+        ENVELOPE_ID to event.envelopeId,
         TIMESTAMP to event.timestamp
       )
       .run()
@@ -122,9 +126,9 @@ class CarelessWhisperProbeTable(context: Context, databaseHelper: SignalDatabase
       .readToSingleInt(0)
   }
 
-  override fun hasEventWithSentTimestamp(senderId: Long, sentTimestamp: Long): Boolean {
+  override fun hasEventWithEnvelopeId(senderId: Long, envelopeId: String): Boolean {
     return readableDatabase
-      .rawQuery("SELECT EXISTS(SELECT 1 FROM $TABLE_NAME WHERE $RECIPIENT_ID = ? AND $SENT_TIMESTAMP = ?)", senderId, sentTimestamp)
+      .rawQuery("SELECT EXISTS(SELECT 1 FROM $TABLE_NAME WHERE $RECIPIENT_ID = ? AND $ENVELOPE_ID = ?)", senderId, envelopeId)
       .readToSingleInt(0) == 1
   }
 
