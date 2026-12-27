@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import android.net.Uri
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.recipients.RecipientId
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 
@@ -129,10 +130,17 @@ data class ExpandedGroupMessage(
   val isUpdate: Boolean,
   val body: String,
   val dateSent: Long,
-  val media: List<CoverMedia>,
+  val media: List<ExpandedGroupMedia>,
   val quoteAuthorName: String? = null,
   val quoteBody: String? = null,
   val reactions: List<ExpandedGroupReaction> = emptyList()
+)
+
+data class ExpandedGroupMedia(
+  val attachmentId: AttachmentId,
+  val uri: Uri?,
+  val contentType: String?,
+  val transferState: Int
 )
 
 data class ExpandedGroupReaction(
@@ -146,6 +154,7 @@ data class ExpandedGroupMessages(
   val messages: List<ExpandedGroupMessage> = emptyList(),
   val loading: Boolean = false,
   val loadingOlder: Boolean = false,
+  val loadingMediaAttachmentIds: Set<AttachmentId> = emptySet(),
   val hasMore: Boolean = true,
   val error: Boolean = false
 )

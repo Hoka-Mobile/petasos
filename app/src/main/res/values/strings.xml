@@ -13,6 +13,7 @@
     <string name="GroupsVisualBrowse__loading_messages">Loading messages…</string>
     <string name="GroupsVisualBrowse__retry_loading_messages">Retry</string>
     <string name="GroupsVisualBrowse__beginning_of_conversation">Beginning of conversation</string>
+    <string name="GroupsVisualBrowse__download_preview_media">Download media</string>
     <string name="ChatCapture__view_full_image">View full image</string>
     <string name="ChatCapture__close_image">Close image</string>
     <!-- <string name="app_name" translatable="false">Signal</string> -->

@@ -6,14 +6,17 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import androidx.annotation.WorkerThread
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.database.select
 import org.signal.core.util.requireLong
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.withAttachments
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 
@@ -81,16 +84,29 @@ object GroupsVisualBrowseRepository {
     return records.withAttachments().map { record -> record.toExpandedGroupMessage(context) }
   }
 
+  @WorkerThread
+  fun loadGroupMessage(threadId: Long, messageId: Long): ExpandedGroupMessage? {
+    val record = SignalDatabase.messages.getMessageRecord(messageId)
+    if (record.threadId != threadId) return null
+    return record.withAttachments().toExpandedGroupMessage(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
+  }
+
   private fun MessageRecord.toExpandedGroupMessage(context: android.content.Context): ExpandedGroupMessage {
     val media = if (this is MmsMessageRecord) {
       slideDeck.slides.mapNotNull { slide ->
         if (!slide.hasImage() && !slide.hasVideo()) return@mapNotNull null
-        val uri = slide.displayUri ?: slide.uri ?: return@mapNotNull null
-        CoverMedia(uri = uri, contentType = slide.contentType)
+        val attachment = slide.asAttachment() as? DatabaseAttachment ?: return@mapNotNull null
+        ExpandedGroupMedia(
+          attachmentId = attachment.attachmentId,
+          uri = attachment.uri,
+          contentType = attachment.contentType,
+          transferState = attachment.transferState
+        )
       }
     } else {
       emptyList()
     }
+
     return ExpandedGroupMessage(
       id = id,
       senderId = fromRecipient.id,
@@ -113,6 +129,17 @@ object GroupsVisualBrowseRepository {
         )
       }
     )
+  }
+
+  @WorkerThread
+  fun requestGroupMediaDownload(attachmentId: AttachmentId) {
+    val attachment = requireNotNull(SignalDatabase.attachments.getAttachment(attachmentId)) {
+      "Preview media attachment no longer exists"
+    }
+    val jobId = AttachmentDownloadJob.downloadAttachmentIfNeeded(attachment)
+    check(jobId != null || attachment.uri != null) {
+      "Unable to queue preview media download"
+    }
   }
 
   @WorkerThread

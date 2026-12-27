@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.IntrinsicSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.window.Dialog
@@ -691,8 +692,9 @@ internal fun ReplayBubble(
           if (showSenderName && message.senderName.isNotBlank()) {
             Text(
               text = message.senderName,
-              style = MaterialTheme.typography.labelSmall,
-              color = senderNameColor
+              style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+              color = senderNameColor,
+              modifier = Modifier.padding(start = 4.dp)
             )
             Spacer(modifier = Modifier.height(2.dp))
           }
@@ -714,13 +716,34 @@ internal fun ReplayBubble(
             )
           }
           if (message.body.isNotBlank()) {
-            Text(
-              text = message.body,
-              style = MaterialTheme.typography.bodyLarge,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-          }
-          if (showTime) {
+            Row(
+              modifier = Modifier
+                .then(
+                  if (message.images.isNotEmpty()) Modifier.fillMaxWidth()
+                  else Modifier.width(IntrinsicSize.Max)
+                )
+                .padding(if (message.images.isNotEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp)),
+              verticalAlignment = Alignment.Bottom
+            ) {
+              Text(
+                text = message.body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false)
+              )
+              if (showTime) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                  text = ChatCaptureRules.formatTime12(message.sentTimestamp),
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (message.isOutgoing) {
+                  ReceiptMark(message.receipt)
+                }
+              }
+            }
+          } else if (showTime) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(
               modifier = Modifier.align(Alignment.End),

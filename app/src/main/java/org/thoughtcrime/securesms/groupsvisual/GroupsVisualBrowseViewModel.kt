@@ -9,26 +9,37 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.reactivex.rxjava3.disposables.Disposable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.rx3.asFlow
 import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord.FolderType
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFoldersRepository
 import org.thoughtcrime.securesms.database.RxDatabaseObserver
+import org.thoughtcrime.securesms.database.AttachmentTable
+import org.signal.core.models.database.AttachmentId
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
 
 class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   application: Application,
@@ -81,6 +92,7 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   private var folderObserver: Disposable? = null
 
   private val enrichJobs = HashMap<Long, Pair<EnrichKey, Job>>()
+  private val groupMediaDownloadJobs = HashMap<AttachmentId, Job>()
   private val pendingEnrichment = HashMap<Long, CardEnrichment>()
   private var flushJob: Job? = null
 
@@ -206,6 +218,7 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   }
 
   fun expandGroup(threadId: Long) {
+    cancelGroupMediaDownloadObservers()
     _state.update { it.copy(expandedGroupMessages = ExpandedGroupMessages(threadId = threadId, loading = true)) }
     viewModelScope.launch {
       try {
@@ -231,7 +244,78 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   }
 
   fun collapseGroup() {
+    cancelGroupMediaDownloadObservers()
     _state.update { it.copy(expandedGroupMessages = null) }
+  }
+
+  fun downloadGroupMedia(threadId: Long, messageId: Long, attachmentId: AttachmentId) {
+    val expanded = _state.value.expandedGroupMessages ?: return
+    if (expanded.threadId != threadId || attachmentId in expanded.loadingMediaAttachmentIds) return
+
+    _state.update { state ->
+      state.copy(
+        expandedGroupMessages = state.expandedGroupMessages
+          ?.takeIf { it.threadId == threadId }
+          ?.copy(loadingMediaAttachmentIds = it.loadingMediaAttachmentIds + attachmentId)
+      )
+    }
+
+    groupMediaDownloadJobs[attachmentId] = viewModelScope.launch {
+      try {
+        withContext(SignalDispatchers.IO) {
+          GroupsVisualBrowseRepository.requestGroupMediaDownload(attachmentId)
+        }
+        val refreshedMessage = withTimeout(2.minutes) {
+          merge(
+            RxDatabaseObserver.conversation(threadId).toObservable().asFlow(),
+            flow {
+              while (true) {
+                delay(2_000)
+                emit(Unit)
+              }
+            }
+          )
+            .map {
+              withContext(SignalDispatchers.IO) {
+                GroupsVisualBrowseRepository.loadGroupMessage(threadId, messageId)
+              }
+            }
+            .first { message ->
+              message?.media?.any {
+                it.attachmentId == attachmentId &&
+                  (it.uri != null ||
+                    it.transferState == AttachmentTable.TRANSFER_PROGRESS_FAILED ||
+                    it.transferState == AttachmentTable.TRANSFER_PROGRESS_PERMANENT_FAILURE)
+              } == true
+            } ?: error("Preview message disappeared while downloading its media")
+        }
+        _state.update { state ->
+          val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+          state.copy(
+            expandedGroupMessages = current.copy(
+              messages = current.messages.map { if (it.id == messageId) refreshedMessage else it },
+              loadingMediaAttachmentIds = current.loadingMediaAttachmentIds - attachmentId
+            )
+          )
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to download group preview media", e)
+      } finally {
+        if (groupMediaDownloadJobs[attachmentId] === currentCoroutineContext()[Job]) {
+          groupMediaDownloadJobs.remove(attachmentId)
+        }
+        _state.update { state ->
+          val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+          state.copy(
+            expandedGroupMessages = current.copy(
+              loadingMediaAttachmentIds = current.loadingMediaAttachmentIds - attachmentId
+            )
+          )
+        }
+      }
+    }
   }
 
   fun loadOlderGroupMessages(threadId: Long) {
@@ -243,6 +327,7 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
         val page = withContext(SignalDispatchers.IO) {
           GroupsVisualBrowseRepository.loadGroupMessages(threadId, current.messages.size)
         }
+
         _state.update { state ->
           val expanded = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
           state.copy(
@@ -260,6 +345,11 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
         }
       }
     }
+  }
+
+  private fun cancelGroupMediaDownloadObservers() {
+    groupMediaDownloadJobs.values.forEach { it.cancel() }
+    groupMediaDownloadJobs.clear()
   }
 
   /**
