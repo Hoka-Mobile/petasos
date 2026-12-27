@@ -205,7 +205,7 @@ data class GroupsVisualBrowseState(
   val unreadOnly: Boolean = false,
   val groupCards: List<GroupBrowseCard> = emptyList(),
   val directItems: List<DirectBrowseItem> = emptyList(),
-  val lineGroupLayoutEnabled: Boolean = false,
+  val lineGroupLayoutEnabled: Boolean = true,
   val expandedGroupMessages: ExpandedGroupMessages? = null,
   val loading: Boolean = false,
   val groupsEndReached: Boolean = false,

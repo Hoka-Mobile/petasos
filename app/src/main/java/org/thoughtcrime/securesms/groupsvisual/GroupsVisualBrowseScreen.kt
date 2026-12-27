@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -76,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -338,6 +340,34 @@ fun GroupsVisualBrowseGrid(
   val lineListState = rememberLazyListState()
   val endReached = rememberUpdatedState(state.groupsEndReached)
   val haptics = LocalHapticFeedback.current
+
+  LaunchedEffect(state.expandedGroupMessages?.threadId, state.expandedGroupMessages?.loading, state.lineGroupLayoutEnabled) {
+    val expandedMessages = state.expandedGroupMessages ?: return@LaunchedEffect
+    val expandedThreadId = expandedMessages.threadId
+    if (!state.lineGroupLayoutEnabled || expandedMessages.loading) return@LaunchedEffect
+
+    var previousItemHeight: Int? = null
+    var stableFrames = 0
+    var frameCount = 0
+    while (frameCount < 60 && stableFrames < 5) {
+      withFrameNanos { }
+      val item = lineListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == expandedThreadId } ?: return@LaunchedEffect
+      if (item.size == previousItemHeight) {
+        stableFrames += 1
+      } else {
+        stableFrames = 0
+        previousItemHeight = item.size
+      }
+      frameCount += 1
+    }
+
+    val layoutInfo = lineListState.layoutInfo
+    val expandedItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == expandedThreadId } ?: return@LaunchedEffect
+    val overflow = expandedItem.bottom - layoutInfo.viewportEndOffset
+    if (overflow > 0) {
+      lineListState.animateScrollBy(overflow.toFloat())
+    }
+  }
 
   // Enrich only what is laid out on screen (visibleItemsInfo excludes prefetched items); re-requests when a
   // visible card's date, attention, or layout changes, and lets the ViewModel cancel cards that scrolled off.

@@ -51,7 +51,7 @@ class GroupsVisualBrowseValues(store: KeyValueStore) : SignalStoreValues(store) 
   /** `0` means none. */
   var lastCustomFolderId: Long by longValue(LAST_CUSTOM_FOLDER, 0L)
 
-  var lineGroupLayoutEnabled: Boolean by booleanValue(LINE_GROUP_LAYOUT, false)
+  var lineGroupLayoutEnabled: Boolean by booleanValue(LINE_GROUP_LAYOUT, true)
 
   var inboxTab: InboxBrowseTab
     get() = when (inboxTabOrdinal) {
