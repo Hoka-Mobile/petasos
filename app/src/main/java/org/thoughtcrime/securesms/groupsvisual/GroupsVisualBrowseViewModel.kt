@@ -253,10 +253,11 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
     if (expanded.threadId != threadId || attachmentId in expanded.loadingMediaAttachmentIds) return
 
     _state.update { state ->
+      val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
       state.copy(
-        expandedGroupMessages = state.expandedGroupMessages
-          ?.takeIf { it.threadId == threadId }
-          ?.copy(loadingMediaAttachmentIds = it.loadingMediaAttachmentIds + attachmentId)
+        expandedGroupMessages = current.copy(
+          loadingMediaAttachmentIds = current.loadingMediaAttachmentIds + attachmentId
+        )
       )
     }
 
