@@ -284,7 +284,7 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
             .first { message ->
               message?.media?.any {
                 it.attachmentId == attachmentId &&
-                  (it.uri != null ||
+                  (it.transferState == AttachmentTable.TRANSFER_PROGRESS_DONE ||
                     it.transferState == AttachmentTable.TRANSFER_PROGRESS_FAILED ||
                     it.transferState == AttachmentTable.TRANSFER_PROGRESS_PERMANENT_FAILURE)
               } == true

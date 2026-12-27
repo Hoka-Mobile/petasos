@@ -132,6 +132,7 @@ import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.PetasosMotion
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.signal.video.VideoPlayer
+import org.thoughtcrime.securesms.database.AttachmentTable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import java.util.Locale
@@ -914,7 +915,9 @@ private fun ExpandedGroupImage(
       .heightIn(max = 360.dp)
       .clip(imageShape)
   ) {
-    if (media.uri != null) {
+    val mediaIsReady = media.uri != null &&
+      (!media.isVideo || media.transferState == AttachmentTable.TRANSFER_PROGRESS_DONE)
+    if (mediaIsReady) {
       if (media.isVideo) {
         ExpandedGroupVideo(
           media = media,
@@ -937,6 +940,9 @@ private fun ExpandedGroupImage(
         )
       }
     } else {
+      val isDownloading = isLoading ||
+        media.transferState == AttachmentTable.TRANSFER_PROGRESS_STARTED ||
+        media.transferState == AttachmentTable.TRANSFER_RESTORE_IN_PROGRESS
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -945,7 +951,7 @@ private fun ExpandedGroupImage(
           .clickable(enabled = !isLoading) { onDownload() },
         contentAlignment = Alignment.Center
       ) {
-        if (isLoading) {
+        if (isDownloading) {
           CircularProgressIndicator()
         } else {
           Icon(
