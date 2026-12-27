@@ -16,7 +16,7 @@ This tree is set up for a **16 GB** host and an **arm64-v8a** GrapheneOS Pixel 8
 
 - Gradle heap 3 GB, Kotlin daemon 2 GB, `--max-workers=2` (`gradle.properties`)
 - NDK `abiFilters` is `arm64-v8a` only
-- Native libsignal/ringrtc come from `build-inputs/local-repo/` when the remote Maven host is unreachable
+- Native libsignal and RingRTC use Molly's published Maven artifacts, resolved through Maven Central; no private native repository or local artifacts are required
 - FOSS path: `mollyFirebaseFree=true` (no Firebase)
 
 ```sh

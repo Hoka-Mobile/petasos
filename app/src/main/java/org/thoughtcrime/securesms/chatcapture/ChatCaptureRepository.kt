@@ -104,6 +104,10 @@ class ChatCaptureRepository(private val context: Context) {
           }
         },
         images = if (isUpdate) emptyList() else copyImages(record, createdAt),
+        quoteAuthorName = (record as? MmsMessageRecord)?.quote?.let { quote ->
+          Recipient.resolved(quote.author).getDisplayName(context).ifBlank { you }
+        },
+        quoteBody = (record as? MmsMessageRecord)?.quote?.displayText?.toString()?.takeIf { it.isNotBlank() },
         receipt = snapshotReceipt(record, outgoing, isUpdate),
         forceTime = record.isEditMessage || record.expiresIn > 0L || record.pinnedUntil > 0L || record.isStarred
       )

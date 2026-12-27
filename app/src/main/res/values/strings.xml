@@ -7,6 +7,14 @@
 
 <!-- smartling.instruction_comments_enabled = on -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="GroupsVisualBrowse__expand">Expand</string>
+    <string name="GroupsVisualBrowse__collapse">Collapse</string>
+    <string name="GroupsVisualBrowse__no_message_preview">No recent messages</string>
+    <string name="GroupsVisualBrowse__loading_messages">Loading messages…</string>
+    <string name="GroupsVisualBrowse__retry_loading_messages">Retry</string>
+    <string name="GroupsVisualBrowse__beginning_of_conversation">Beginning of conversation</string>
+    <string name="ChatCapture__view_full_image">View full image</string>
+    <string name="ChatCapture__close_image">Close image</string>
     <!-- <string name="app_name" translatable="false">Signal</string> -->
 
     <string name="donate_url" translatable="false">https://opencollective.com/mollyim</string>

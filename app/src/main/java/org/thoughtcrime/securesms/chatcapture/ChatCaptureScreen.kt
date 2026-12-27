@@ -12,6 +12,7 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +62,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,10 +82,18 @@ import org.thoughtcrime.securesms.avatar.AvatarImage
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
 import org.thoughtcrime.securesms.util.EncryptedStreamUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 import org.signal.core.ui.R as CoreUiR
+
+private const val CAPTURE_IMAGE_MAX_WIDTH_DP = 240
+private const val CAPTURE_IMAGE_MAX_HEIGHT_DP = 320
+private const val CAPTURE_IMAGE_MAX_DECODE_DIMENSION = 1024
+private val captureImageDecodeSemaphore = Semaphore(2)
 
 @Composable
 fun ChatCaptureScreen(
@@ -375,10 +387,28 @@ private fun CaptureReplay(
         .fillMaxSize()
         .background(MaterialTheme.colorScheme.surface),
       contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp)
+      verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
       itemsIndexed(capture.messages, key = { _, message -> message.id }) { index, message ->
         val previous = capture.messages.getOrNull(index - 1)
+        val next = capture.messages.getOrNull(index + 1)
+        val startsCluster = ChatCaptureRules.clusterStarts(
+          currentTimestamp = message.sentTimestamp,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          olderTimestamp = previous?.takeUnless { it.isUpdate }?.sentTimestamp,
+          olderSender = previous?.takeUnless { it.isUpdate }?.senderId?.toLong(),
+          olderIsUpdate = previous?.isUpdate == true
+        )
+        val endsCluster = ChatCaptureRules.clusterEnds(
+          currentTimestamp = message.sentTimestamp,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          hasReactions = message.reactions.isNotEmpty(),
+          newerTimestamp = next?.takeUnless { it.isUpdate }?.sentTimestamp,
+          newerSender = next?.takeUnless { it.isUpdate }?.senderId?.toLong(),
+          newerIsUpdate = next?.isUpdate == true
+        )
         Column(modifier = Modifier.fillMaxWidth()) {
           if (previous == null || !ChatCaptureRules.isSameLocalDay(previous.sentTimestamp, message.sentTimestamp)) {
             DateHeader(message.sentTimestamp)
@@ -388,8 +418,11 @@ private fun CaptureReplay(
           } else {
             ReplayBubble(
               message = message,
-              showTime = showsCaptureTime(capture.messages, index),
-              showSenderName = isGroup && !message.isOutgoing,
+              showTime = endsCluster || message.forceTime,
+              showSenderName = isGroup && startsCluster && !message.isOutgoing,
+              groupChat = isGroup,
+              showAvatar = isGroup && endsCluster && !message.isOutgoing,
+              bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
               senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
             )
           }
@@ -422,6 +455,24 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map
     ) {
       capture.messages.forEachIndexed { index, message ->
         val previous = capture.messages.getOrNull(index - 1)
+        val next = capture.messages.getOrNull(index + 1)
+        val startsCluster = ChatCaptureRules.clusterStarts(
+          currentTimestamp = message.sentTimestamp,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          olderTimestamp = previous?.takeUnless { it.isUpdate }?.sentTimestamp,
+          olderSender = previous?.takeUnless { it.isUpdate }?.senderId?.toLong(),
+          olderIsUpdate = previous?.isUpdate == true
+        )
+        val endsCluster = ChatCaptureRules.clusterEnds(
+          currentTimestamp = message.sentTimestamp,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          hasReactions = message.reactions.isNotEmpty(),
+          newerTimestamp = next?.takeUnless { it.isUpdate }?.sentTimestamp,
+          newerSender = next?.takeUnless { it.isUpdate }?.senderId?.toLong(),
+          newerIsUpdate = next?.isUpdate == true
+        )
         if (previous == null || !ChatCaptureRules.isSameLocalDay(previous.sentTimestamp, message.sentTimestamp)) {
           DateHeader(message.sentTimestamp)
         }
@@ -431,12 +482,14 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map
           ReplayBubble(
             message = message,
             preloadedImages = preloadedImages,
-            showTime = showsCaptureTime(capture.messages, index),
-            showSenderName = isGroup && !message.isOutgoing,
+            showTime = endsCluster || message.forceTime,
+            showSenderName = isGroup && startsCluster && !message.isOutgoing,
+            groupChat = isGroup,
+            showAvatar = isGroup && endsCluster && !message.isOutgoing,
+            bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
             senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
           )
         }
-        Spacer(modifier = Modifier.height(10.dp))
       }
     }
   }
@@ -582,7 +635,7 @@ internal fun ReplayUpdate(message: ChatCaptureMessage) {
       )
     }
     Text(
-      text = ChatCaptureRules.formatTime24(message.sentTimestamp),
+      text = ChatCaptureRules.formatTime12(message.sentTimestamp),
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -595,30 +648,41 @@ internal fun ReplayBubble(
   preloadedImages: Map<String, CaptureImageBitmap?>? = null,
   showTime: Boolean = true,
   showSenderName: Boolean = !message.isOutgoing,
+  groupChat: Boolean = false,
+  showAvatar: Boolean = false,
+  bubbleCorners: ChatCaptureRules.BubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, true, true),
   senderNameColor: Color = MaterialTheme.colorScheme.primary
 ) {
+  val configuration = LocalConfiguration.current
+  val maxBubbleWidth = maxOf(320, configuration.screenWidthDp / 2 + 20).dp
+  val (previewWidthDp, _) = captureImagePreviewSize(configuration.screenWidthDp)
+  val bubbleShape = RoundedCornerShape(
+    topStart = bubbleCorners.topStart.dp,
+    topEnd = bubbleCorners.topEnd.dp,
+    bottomEnd = bubbleCorners.bottomEnd.dp,
+    bottomStart = bubbleCorners.bottomStart.dp
+  )
   val align = if (message.isOutgoing) Alignment.End else Alignment.Start
-  Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = bubbleCorners.topSpacing.dp, bottom = bubbleCorners.bottomSpacing.dp),
+    horizontalAlignment = align
+  ) {
     Row(
       verticalAlignment = Alignment.Bottom,
       horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start,
       modifier = Modifier.fillMaxWidth()
     ) {
-      if (!message.isOutgoing) {
-        AvatarImage(recipientId = message.senderId, modifier = Modifier.size(28.dp))
-        Spacer(modifier = Modifier.width(8.dp))
+      if (groupChat && !message.isOutgoing) {
+        Spacer(modifier = Modifier.width(36.dp))
       }
       Surface(
-        color = if (message.isOutgoing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(
-          topStart = 16.dp,
-          topEnd = 16.dp,
-          bottomStart = if (message.isOutgoing) 16.dp else 4.dp,
-          bottomEnd = if (message.isOutgoing) 4.dp else 16.dp
-        ),
-        modifier = Modifier.widthIn(max = 320.dp)
+        color = if (message.isOutgoing) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = bubbleShape,
+        modifier = if (message.images.isNotEmpty()) Modifier.width(previewWidthDp.dp) else Modifier.widthIn(max = maxBubbleWidth)
       ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = if (message.images.isEmpty()) Modifier.padding(10.dp) else Modifier) {
           if (showSenderName && message.senderName.isNotBlank()) {
             Text(
               text = message.senderName,
@@ -627,26 +691,22 @@ internal fun ReplayBubble(
             )
             Spacer(modifier = Modifier.height(2.dp))
           }
-          message.images.forEach { image ->
+          if (!message.quoteBody.isNullOrBlank()) {
+            MessageQuotePreview(message.quoteAuthorName.orEmpty(), message.quoteBody)
+          }
+          message.images.forEachIndexed { index, image ->
             val decoded = if (preloadedImages?.containsKey(image.filePath) == true) {
               preloadedImages[image.filePath]
             } else {
               rememberCaptureImage(image.filePath)
             }
-            val ratio = decoded?.aspectRatio ?: 1f
-            val imageModifier = Modifier
-              .fillMaxWidth()
-              .aspectRatio(ratio)
-              .clip(RoundedCornerShape(12.dp))
-              .padding(bottom = 6.dp)
-            if (decoded != null) {
-              Image(
-                bitmap = decoded.bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = imageModifier
-              )
-            }
+            CaptureMessageImage(
+              decoded = decoded,
+              allowFullImageView = preloadedImages == null,
+              corners = bubbleCorners,
+              imageIsLastContent = message.body.isBlank() && index == message.images.lastIndex,
+              modifier = Modifier
+            )
           }
           if (message.body.isNotBlank()) {
             Text(
@@ -663,7 +723,7 @@ internal fun ReplayBubble(
               horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
               Text(
-                text = ChatCaptureRules.formatTime24(message.sentTimestamp),
+                text = ChatCaptureRules.formatTime12(message.sentTimestamp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )
@@ -671,32 +731,137 @@ internal fun ReplayBubble(
                 ReceiptMark(message.receipt)
               }
             }
+            if (showAvatar) {
+              AvatarImage(recipientId = message.senderId, modifier = Modifier.size(28.dp))
+            }
           }
         }
       }
     }
     if (message.reactions.isNotEmpty()) {
-      Spacer(modifier = Modifier.height(4.dp))
+      MessageReactions(message.reactions.map { it.emoji to it.authorName })
+    }
+  }
+}
+
+@Composable
+private fun CaptureMessageImage(
+  decoded: CaptureImageBitmap?,
+  allowFullImageView: Boolean,
+  corners: ChatCaptureRules.BubbleCorners,
+  imageIsLastContent: Boolean,
+  modifier: Modifier = Modifier
+) {
+  if (decoded == null) return
+
+  val configuration = LocalConfiguration.current
+  var showFullImage by remember(decoded) { mutableStateOf(false) }
+
+  val imageShape = RoundedCornerShape(
+    topStart = corners.topStart.dp,
+    topEnd = corners.topEnd.dp,
+    bottomEnd = if (imageIsLastContent) corners.bottomEnd.dp else 0.dp,
+    bottomStart = if (imageIsLastContent) corners.bottomStart.dp else 0.dp
+  )
+  Image(
+    bitmap = decoded.bitmap.asImageBitmap(),
+    contentDescription = stringResource(R.string.ChatCapture__view_full_image),
+    contentScale = ContentScale.Crop,
+    modifier = modifier
+      .fillMaxWidth()
+      .aspectRatio(4f / 5f)
+      .clip(imageShape)
+      .then(if (allowFullImageView) Modifier.clickable { showFullImage = true } else Modifier)
+  )
+
+  if (showFullImage) {
+    Dialog(onDismissRequest = { showFullImage = false }) {
+      Surface(
+        color = Color.Black,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Box {
+          Image(
+            bitmap = decoded.bitmap.asImageBitmap(),
+            contentDescription = stringResource(R.string.ChatCapture__view_full_image),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(max = (configuration.screenHeightDp * 0.9f).dp)
+          )
+          IconButton(
+            onClick = { showFullImage = false },
+            modifier = Modifier.align(Alignment.TopEnd)
+          ) {
+            Icon(
+              imageVector = SignalIcons.X.imageVector,
+              contentDescription = stringResource(R.string.ChatCapture__close_image)
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+internal fun MessageQuotePreview(author: String, body: String) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(bottom = 6.dp)
+      .clip(RoundedCornerShape(6.dp))
+      .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+      .padding(8.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    androidx.compose.foundation.layout.Box(
+      modifier = Modifier
+        .width(3.dp)
+        .height(34.dp)
+        .clip(CircleShape)
+        .background(MaterialTheme.colorScheme.primary)
+    )
+    Column(modifier = Modifier.padding(start = 8.dp)) {
+      if (author.isNotBlank()) {
+        Text(author, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+      }
       Text(
-        text = message.reactions.joinToString(" ") { "${it.emoji} ${it.authorName}" },
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        body,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
       )
     }
   }
 }
 
-private fun showsCaptureTime(messages: List<ChatCaptureMessage>, index: Int): Boolean {
-  val message = messages[index]
-  val next = messages.getOrNull(index + 1)
-  return ChatCaptureRules.showsMessageTime(
-    currentTimestamp = message.sentTimestamp,
-    nextTimestamp = next?.sentTimestamp,
-    sameSenderAsNext = next != null && next.senderId == message.senderId,
-    nextIsUpdate = next?.isUpdate == true,
-    hasReactions = message.reactions.isNotEmpty(),
-    force = message.forceTime
-  )
+@Composable
+internal fun MessageReactions(reactions: List<Pair<String, String>>) {
+  val grouped = reactions.groupingBy { it.first }.eachCount()
+  Row(
+    modifier = Modifier
+      .padding(start = 36.dp, top = 2.dp)
+      .horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(4.dp)
+  ) {
+    grouped.forEach { (emoji, count) ->
+      Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(bottom = 2.dp)
+      ) {
+        Text(
+          text = if (count > 1) "$emoji $count" else emoji,
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+      }
+    }
+  }
 }
 
 @Composable
@@ -715,22 +880,33 @@ private fun ReceiptMark(receipt: ChatCaptureReceipt) {
 }
 
 internal data class CaptureImageBitmap(
-  val bitmap: Bitmap,
-  val aspectRatio: Float
+  val bitmap: Bitmap
 )
 
 private const val CHAT_CAPTURE_SCREEN_TAG = "ChatCaptureScreen"
+
+internal fun captureImageDisplaySize(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Pair<Int, Int> {
+  val scale = minOf(1f, maxWidth.toFloat() / width, maxHeight.toFloat() / height)
+  return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
+}
+
+internal fun captureImagePreviewSize(screenWidthDp: Int): Pair<Int, Int> {
+  val width = (screenWidthDp / 2).coerceAtLeast(1)
+  return width to (width * 5 / 4)
+}
 
 @Composable
 private fun rememberCaptureImage(path: String): CaptureImageBitmap? {
   val context = LocalContext.current
   val image by produceState<CaptureImageBitmap?>(initialValue = null, key1 = path) {
-    value = withContext(Dispatchers.IO) {
-      try {
-        decodeCaptureImage(context, path)
-      } catch (e: IOException) {
-        Log.w(CHAT_CAPTURE_SCREEN_TAG, "Could not decrypt capture image", e)
-        null
+    value = captureImageDecodeSemaphore.withPermit {
+      withContext(Dispatchers.IO) {
+        try {
+          decodeCaptureImage(context, path)
+        } catch (e: IOException) {
+          Log.w(CHAT_CAPTURE_SCREEN_TAG, "Could not decrypt capture image", e)
+          null
+        }
       }
     }
   }
@@ -744,12 +920,21 @@ internal fun decodeCaptureImage(context: Context, path: String): CaptureImageBit
     return null
   }
 
+  val density = context.resources.displayMetrics.density
+  val maxWidth = (CAPTURE_IMAGE_MAX_WIDTH_DP * density).roundToInt().coerceAtLeast(1)
+  val maxHeight = (CAPTURE_IMAGE_MAX_HEIGHT_DP * density).roundToInt().coerceAtLeast(1)
   var sampleSize = 1
-  while (maxOf(options.outWidth / sampleSize, options.outHeight / sampleSize) > 1024) {
+  while (maxOf(options.outWidth / sampleSize, options.outHeight / sampleSize) > CAPTURE_IMAGE_MAX_DECODE_DIMENSION) {
     sampleSize *= 2
   }
-  val bitmap = EncryptedStreamUtils.getInputStream(context, File(path)).use { input ->
+  val decoded = EncryptedStreamUtils.getInputStream(context, File(path)).use { input ->
     BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
   } ?: return null
-  return CaptureImageBitmap(bitmap, options.outWidth.toFloat() / options.outHeight)
+  val (displayWidth, displayHeight) = captureImageDisplaySize(decoded.width, decoded.height, maxWidth, maxHeight)
+  val bitmap = if (displayWidth != decoded.width || displayHeight != decoded.height) {
+    Bitmap.createScaledBitmap(decoded, displayWidth, displayHeight, true).also { decoded.recycle() }
+  } else {
+    decoded
+  }
+  return CaptureImageBitmap(bitmap)
 }

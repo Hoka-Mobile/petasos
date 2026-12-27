@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.database
 import android.app.Application
 import okio.ByteString.Companion.toByteString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -215,8 +216,25 @@ class ChatFolderTablesTest {
     SignalDatabase.chatFolders.createFolder(folder4)
     val actualFolders = SignalDatabase.chatFolders.getCurrentChatFolders()
     val unreadCountAndEmptyAndMutedStatus = SignalDatabase.chatFolders.getUnreadCountAndEmptyAndMutedStatusForFolders(actualFolders)
-    val actualFolderIsEmpty = unreadCountAndEmptyAndMutedStatus[actualFolders.first().id]!!.second
+    val folder = actualFolders.first()
+    val status = unreadCountAndEmptyAndMutedStatus[folder.id]!!
 
-    assertTrue(actualFolderIsEmpty)
+    assertEquals(SignalDatabase.threads.getUnreadCountByChatFolder(folder), status.first)
+    assertEquals(!SignalDatabase.threads.hasChatInFolder(folder), status.second)
+    assertEquals(!SignalDatabase.threads.hasUnmutedChatsInFolder(folder), status.third)
+    assertTrue(status.second)
+  }
+
+  @Test
+  fun givenChatsInAllChatsFolder_whenIGetFolderStatus_thenIExpectItToBeNonEmptyAndUnmuted() {
+    val folder = ChatFolderRecord(folderType = ChatFolderRecord.FolderType.ALL)
+
+    val status = SignalDatabase.threads.getChatFolderStatus(folder)
+
+    assertEquals(SignalDatabase.threads.getUnreadCountByChatFolder(folder), status.first)
+    assertEquals(!SignalDatabase.threads.hasChatInFolder(folder), status.second)
+    assertEquals(!SignalDatabase.threads.hasUnmutedChatsInFolder(folder), status.third)
+    assertFalse(status.second)
+    assertFalse(status.third)
   }
 }

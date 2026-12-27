@@ -121,10 +121,40 @@ data class CardEnrichment(
   val attentionPreviewText: String? = null
 )
 
-/** Enrichment is refetched only when the card's last-message date or attention kind changes. */
+data class ExpandedGroupMessage(
+  val id: Long,
+  val senderId: RecipientId,
+  val senderName: String,
+  val outgoing: Boolean,
+  val isUpdate: Boolean,
+  val body: String,
+  val dateSent: Long,
+  val media: List<CoverMedia>,
+  val quoteAuthorName: String? = null,
+  val quoteBody: String? = null,
+  val reactions: List<ExpandedGroupReaction> = emptyList()
+)
+
+data class ExpandedGroupReaction(
+  val emoji: String,
+  val authorId: RecipientId,
+  val authorName: String
+)
+
+data class ExpandedGroupMessages(
+  val threadId: Long,
+  val messages: List<ExpandedGroupMessage> = emptyList(),
+  val loading: Boolean = false,
+  val loadingOlder: Boolean = false,
+  val hasMore: Boolean = true,
+  val error: Boolean = false
+)
+
+/** Enrichment is refetched when the latest message, attention kind, or requested media changes. */
 data class EnrichKey(
   val date: Long,
-  val attention: GroupAttentionKind
+  val attention: GroupAttentionKind,
+  val includeCoverMedia: Boolean = true
 )
 
 /** What the grid reports as on screen right now. */
@@ -160,6 +190,8 @@ data class GroupsVisualBrowseState(
   val unreadOnly: Boolean = false,
   val groupCards: List<GroupBrowseCard> = emptyList(),
   val directItems: List<DirectBrowseItem> = emptyList(),
+  val lineGroupLayoutEnabled: Boolean = false,
+  val expandedGroupMessages: ExpandedGroupMessages? = null,
   val loading: Boolean = false,
   val groupsEndReached: Boolean = false,
   val directEndReached: Boolean = false

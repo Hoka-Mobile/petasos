@@ -11,17 +11,21 @@ import org.signal.core.util.requireLong
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.withAttachments
+import org.thoughtcrime.securesms.database.model.MmsMessageRecord
+import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 
 /**
- * Tab persistence plus per-card media enrichment for the Groups grid. Thread lists come from
+ * Tab persistence plus per-card enrichment for the Groups inbox. Thread lists come from
  * [GroupsVisualThreadSource] via [GroupsVisualBrowseLoader]; enrichment runs only for visible cards.
  */
 object GroupsVisualBrowseRepository {
 
   private const val MAX_COVERS = 2
   private const val EXTRA_SNIPPET_SCAN = 3
+  const val GROUP_MESSAGE_PAGE_SIZE = 40
 
   fun selectedTab(): InboxBrowseTab = SignalStore.groupsVisualBrowse.inboxTab
 
@@ -42,15 +46,72 @@ object GroupsVisualBrowseRepository {
     SignalStore.groupsVisualBrowse.lastCustomFolderId = id ?: 0L
   }
 
+  fun isLineGroupLayoutEnabled(): Boolean = SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled
+
+  fun setLineGroupLayoutEnabled(enabled: Boolean) {
+    SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled = enabled
+  }
+
   /** Loads covers and extra message bodies for one card. Returns an empty value when nothing exists. */
   @WorkerThread
-  fun enrich(threadId: Long, attention: GroupAttentionKind): CardEnrichment {
-    val preview = if (attention != GroupAttentionKind.NONE) loadAttentionPreview(threadId, attention) else null
+  fun enrich(threadId: Long, attention: GroupAttentionKind, includeCoverMedia: Boolean = true): CardEnrichment {
+    val preview = if (attention != GroupAttentionKind.NONE) loadAttentionPreview(threadId, attention, includeCoverMedia) else null
     return CardEnrichment(
-      coverMedia = loadCoverMedia(threadId),
+      coverMedia = if (includeCoverMedia) loadCoverMedia(threadId) else emptyList(),
       extraSnippets = loadExtraSnippets(threadId),
-      attentionPreview = preview?.media,
+      attentionPreview = preview?.media?.takeIf { includeCoverMedia },
       attentionPreviewText = preview?.text
+    )
+  }
+
+  @WorkerThread
+  fun loadGroupMessages(threadId: Long, offset: Int): List<ExpandedGroupMessage> {
+    val context = org.thoughtcrime.securesms.dependencies.AppDependencies.application
+    val records = MessageTable.mmsReaderFor(
+      SignalDatabase.messages.getConversation(
+        threadId = threadId,
+        offset = offset.toLong(),
+        limit = GROUP_MESSAGE_PAGE_SIZE.toLong(),
+        dateReceiveOrderBy = "DESC",
+        filterCollapsed = true
+      )
+    ).use { reader ->
+      reader.toList()
+    }
+    return records.withAttachments().map { record -> record.toExpandedGroupMessage(context) }
+  }
+
+  private fun MessageRecord.toExpandedGroupMessage(context: android.content.Context): ExpandedGroupMessage {
+    val media = if (this is MmsMessageRecord) {
+      slideDeck.slides.mapNotNull { slide ->
+        if (!slide.hasImage() && !slide.hasVideo()) return@mapNotNull null
+        val uri = slide.displayUri ?: slide.uri ?: return@mapNotNull null
+        CoverMedia(uri = uri, contentType = slide.contentType)
+      }
+    } else {
+      emptyList()
+    }
+    return ExpandedGroupMessage(
+      id = id,
+      senderId = fromRecipient.id,
+      senderName = fromRecipient.getDisplayName(context),
+      outgoing = isOutgoing,
+      body = getDisplayBody(context).toString().trim(),
+      dateSent = dateSent,
+      media = media,
+      isUpdate = isUpdate,
+      quoteAuthorName = (this as? MmsMessageRecord)?.quote?.let { quote ->
+        org.thoughtcrime.securesms.recipients.Recipient.resolved(quote.author).getDisplayName(context)
+      },
+      quoteBody = (this as? MmsMessageRecord)?.quote?.displayText?.toString()?.takeIf { it.isNotBlank() },
+      reactions = reactions.map { reaction ->
+        val author = Recipient.resolved(reaction.author)
+        ExpandedGroupReaction(
+          emoji = reaction.emoji,
+          authorId = reaction.author,
+          authorName = author.getDisplayName(context)
+        )
+      }
     )
   }
 
@@ -96,7 +157,7 @@ object GroupsVisualBrowseRepository {
   }
 
   @WorkerThread
-  private fun loadAttentionPreview(threadId: Long, kind: GroupAttentionKind): AttentionPreview? {
+  private fun loadAttentionPreview(threadId: Long, kind: GroupAttentionKind, includeMedia: Boolean): AttentionPreview? {
     val (where, args) = when (kind) {
       GroupAttentionKind.MENTION ->
         (
@@ -122,7 +183,7 @@ object GroupsVisualBrowseRepository {
         if (!cursor.moveToFirst()) return null
         val messageId = cursor.requireLong(MessageTable.ID)
         val body = cursor.getString(cursor.getColumnIndexOrThrow(MessageTable.BODY))
-        AttentionPreview(media = firstAttachment(messageId), text = body?.takeIf { it.isNotBlank() })
+        AttentionPreview(media = if (includeMedia) firstAttachment(messageId) else null, text = body?.takeIf { it.isNotBlank() })
       }
   }
 

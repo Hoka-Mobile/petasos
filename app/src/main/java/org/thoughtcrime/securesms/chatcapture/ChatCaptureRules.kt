@@ -16,6 +16,15 @@ import java.util.TimeZone
  */
 object ChatCaptureRules {
 
+  data class BubbleCorners(
+    val topStart: Int,
+    val topEnd: Int,
+    val bottomEnd: Int,
+    val bottomStart: Int,
+    val topSpacing: Int,
+    val bottomSpacing: Int
+  )
+
   const val LOCAL_ONLY: Boolean = true
   const val YOU: String = "You"
   const val SHARE_CACHE_DIR: String = "chat_capture_share"
@@ -53,10 +62,59 @@ object ChatCaptureRules {
     return items.sortedWith(compareBy<T> { it.sentTimestamp }.thenBy { it.id })
   }
 
-  fun formatTime24(sentTimestamp: Long, timeZone: TimeZone = TimeZone.getDefault()): String {
-    val format = SimpleDateFormat("HH:mm", Locale.US)
+  fun formatTime12(sentTimestamp: Long, timeZone: TimeZone = TimeZone.getDefault()): String {
+    val format = SimpleDateFormat("h:mm a", Locale.US)
     format.timeZone = timeZone
     return format.format(sentTimestamp)
+  }
+
+  fun clusterStarts(
+    currentTimestamp: Long,
+    currentSender: Long,
+    currentIsUpdate: Boolean,
+    olderTimestamp: Long?,
+    olderSender: Long?,
+    olderIsUpdate: Boolean,
+    timeZone: TimeZone = TimeZone.getDefault()
+  ): Boolean {
+    return olderTimestamp == null ||
+      olderIsUpdate ||
+      currentIsUpdate ||
+      currentSender != olderSender ||
+      !isSameLocalDay(currentTimestamp, olderTimestamp, timeZone) ||
+      kotlin.math.abs(currentTimestamp - olderTimestamp) > CLUSTER_WINDOW_MILLIS
+  }
+
+  fun clusterEnds(
+    currentTimestamp: Long,
+    currentSender: Long,
+    currentIsUpdate: Boolean,
+    hasReactions: Boolean,
+    newerTimestamp: Long?,
+    newerSender: Long?,
+    newerIsUpdate: Boolean,
+    timeZone: TimeZone = TimeZone.getDefault()
+  ): Boolean {
+    return hasReactions ||
+      newerTimestamp == null ||
+      currentIsUpdate ||
+      newerIsUpdate ||
+      currentSender != newerSender ||
+      !isSameLocalDay(currentTimestamp, newerTimestamp, timeZone) ||
+      kotlin.math.abs(currentTimestamp - newerTimestamp) > CLUSTER_WINDOW_MILLIS
+  }
+
+  fun bubbleCorners(isOutgoing: Boolean, startsCluster: Boolean, endsCluster: Boolean): BubbleCorners {
+    val big = 18
+    val small = 4
+    return BubbleCorners(
+      topStart = if (startsCluster || isOutgoing) big else small,
+      topEnd = if (startsCluster || !isOutgoing) big else small,
+      bottomEnd = if (endsCluster || !isOutgoing) big else small,
+      bottomStart = if (endsCluster || isOutgoing) big else small,
+      topSpacing = if (startsCluster) 6 else 1,
+      bottomSpacing = if (endsCluster) 6 else 1
+    )
   }
 
   /** Same window Conversation uses before a run of messages from one person splits. */

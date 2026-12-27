@@ -180,6 +180,7 @@ class CarelessWhisperDetectorTest {
     val server = now
     repeat(30) {
       val sentTs = sent++
+      val envelopeId = "out-of-order-$it"
       // First pass: target not in the DB yet, recent, known contact -> pending.
       val stealthy = CarelessWhisperClassifier.isMissingTargetStealthy(server - 2_000, server, window, isDirectStranger = false)
       val firstKind = if (it % 2 == 0) {
@@ -188,11 +189,11 @@ class CarelessWhisperDetectorTest {
         CarelessWhisperClassifier.classifyDelete(targetExists = false, applied = false, targetWasAlreadyDeleted = false, missingTargetIsStealthy = stealthy)
       }
       assertFalse(firstKind.isStealthy)
-      assertEquals(CarelessWhisperAlert.NONE, record(alice, firstKind, sentTimestamp = sentTs))
+      assertEquals(CarelessWhisperAlert.NONE, record(alice, firstKind, sentTimestamp = sentTs, envelopeId = envelopeId))
 
-      // Target arrives; early-cache replay of the same envelope is applied -> zero-weight duplicate.
+      // Target arrives; replaying the same envelope is a zero-weight duplicate.
       val replayKind = if (it % 2 == 0) REACTION_OTHER else DELETE_APPLIED
-      assertEquals(CarelessWhisperAlert.NONE, record(alice, replayKind, sentTimestamp = sentTs))
+      assertEquals(CarelessWhisperAlert.NONE, record(alice, replayKind, sentTimestamp = sentTs, envelopeId = envelopeId))
 
       now += 60_000
     }

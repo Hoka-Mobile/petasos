@@ -48,6 +48,8 @@ data class ChatCaptureMessage(
   val isUpdate: Boolean,
   val reactions: List<ChatCaptureReaction>,
   val images: List<ChatCaptureImage>,
+  val quoteAuthorName: String? = null,
+  val quoteBody: String? = null,
   val receipt: ChatCaptureReceipt = ChatCaptureReceipt.NONE,
   val forceTime: Boolean = false
 ) : ChatCaptureRules.Stamp

@@ -75,4 +75,18 @@ class GroupsVisualCoverCacheTest {
     assertThat(cache.isInFlight(1)).isTrue()
     assertThat(cache.tryBegin(1, newer)).isFalse()
   }
+
+  @Test
+  fun `late completion from an old request does not replace the newer result`() {
+    val cache = GroupsVisualCoverCache()
+    val newer = key.copy(includeCoverMedia = false)
+    val newerResult = CardEnrichment(extraSnippets = listOf("newer"))
+
+    cache.tryBegin(1, key)
+    cache.tryBegin(1, newer)
+    cache.complete(1, key, CardEnrichment(extraSnippets = listOf("stale")))
+    cache.complete(1, newer, newerResult)
+
+    assertThat(cache.cached(1, newer)).isEqualTo(newerResult)
+  }
 }

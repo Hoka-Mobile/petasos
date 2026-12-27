@@ -772,6 +772,35 @@ class ThreadTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
   }
 
   /**
+   * Returns unread count, empty status, and whether every chat in the folder is muted in one query.
+   */
+  fun getChatFolderStatus(folder: ChatFolderRecord): Triple<Int, Boolean, Boolean> {
+    val chatFolderQuery = folder.toQuery()
+    val now = System.currentTimeMillis()
+    val query =
+      """
+      SELECT
+        COALESCE(SUM($TABLE_NAME.$UNREAD_COUNT), 0) +
+          COUNT(CASE WHEN $TABLE_NAME.$READ = ${ReadStatus.ForcedUnread.serialize()} THEN 1 END),
+        COUNT(*),
+        COUNT(CASE WHEN ${RecipientTable.TABLE_NAME}.${RecipientTable.MUTE_UNTIL} < $now THEN 1 END)
+      FROM $TABLE_NAME
+        LEFT OUTER JOIN ${RecipientTable.TABLE_NAME} ON $TABLE_NAME.$RECIPIENT_ID = ${RecipientTable.TABLE_NAME}.${RecipientTable.ID}
+      WHERE
+        $TABLE_NAME.$ARCHIVED = 0
+        $chatFolderQuery
+      """
+
+    return readableDatabase.rawQuery(query, null).use { cursor ->
+      if (cursor.moveToFirst()) {
+        Triple(cursor.getInt(0), cursor.getInt(1) == 0, cursor.getInt(2) == 0)
+      } else {
+        Triple(0, true, false)
+      }
+    }
+  }
+
+  /**
    * Returns the number of unread messages across all threads within a chat folder
    * Threads that are forced-unread count as 1.
    */

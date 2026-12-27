@@ -23,21 +23,6 @@ buildCache {
 dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
-    // Prefer a local native Maven tree when present (the remote Maven host is not always reachable).
-    exclusiveContent {
-      forRepository {
-        maven {
-          name = "CollieNativeInputsLocal"
-          url = uri(rootDir.resolve("build-inputs/local-repo"))
-          metadataSources { mavenPom(); ignoreGradleMetadataRedirection() }
-        }
-      }
-      filter {
-        includeModule("im.collie.native", "ringrtc-android")
-        includeModule("im.collie.native", "libsignal-android")
-        includeModule("im.collie.native", "libsignal-client")
-      }
-    }
     google {
       content {
         includeGroupByRegex("(com\\.(android|google)|androidx?)(\\..*)?")

@@ -48,6 +48,8 @@ sealed interface ChatsSettingsEvents {
 
   data class ChatListStyleChanged(val folders: Boolean) : ChatsSettingsEvents
 
+  data class LineGroupLayoutChanged(val enabled: Boolean) : ChatsSettingsEvents
+
   data class SkipMutedGroupBackgroundMediaChanged(val enabled: Boolean) : ChatsSettingsEvents
 
   data class UseSystemEmojiChanged(val enabled: Boolean) : ChatsSettingsEvents

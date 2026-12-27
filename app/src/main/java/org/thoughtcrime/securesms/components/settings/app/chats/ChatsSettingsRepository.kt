@@ -95,6 +95,12 @@ object ChatsSettingsRepository {
       if (folders) InboxStyle.FOLDER_LIST else InboxStyle.VISUAL
   }
 
+  fun isLineGroupLayoutEnabled(): Boolean = SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled
+
+  fun setLineGroupLayoutEnabled(enabled: Boolean) {
+    SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled = enabled
+  }
+
   fun isUserUnregistered(): Boolean = SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered
 
   fun isClientDeprecated(): Boolean = SignalStore.misc.isClientDeprecated

@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -31,10 +32,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,10 +45,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -90,6 +95,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.ui.compose.SignalIcons
+import org.signal.core.ui.compose.theme.NameColors
 import org.signal.glide.compose.GlideImage
 import org.signal.glide.compose.GlideImageScaleType
 import org.signal.glide.decryptableuri.DecryptableUri
@@ -103,6 +110,9 @@ import org.thoughtcrime.securesms.database.ThreadTable
 import org.thoughtcrime.securesms.quicksends.QuickListMembersActivity
 import org.thoughtcrime.securesms.quicksends.QuickSendListsScreen
 import org.thoughtcrime.securesms.avatar.AvatarImage
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureRules
+import org.thoughtcrime.securesms.chatcapture.MessageQuotePreview
+import org.thoughtcrime.securesms.chatcapture.MessageReactions
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 import org.thoughtcrime.securesms.conversationlist.ChatFolderAdapter
@@ -126,6 +136,7 @@ private const val LOAD_MORE_THRESHOLD = 12
 
 object GroupsVisualBrowseTestTags {
   const val TAB_GROUPS = "inbox-tab-groups"
+  const val EXPANDED_MESSAGES = "expanded-group-messages"
   const val TAB_DIRECT = "inbox-tab-direct"
   const val TAB_QUICK = "inbox-tab-quick"
   const val GRID = "groups-visual-grid"
@@ -297,6 +308,9 @@ fun GroupsVisualBrowseGrid(
   onLoadMore: () -> Unit,
   onOpenGroup: (GroupBrowseCard) -> Unit,
   onThreadLongPress: (Long, View) -> Unit,
+  onExpandGroup: (Long) -> Unit,
+  onCollapseGroup: () -> Unit,
+  onLoadOlderGroupMessages: (Long) -> Unit,
   onPullUnread: () -> Unit,
   onClearUnread: () -> Unit,
   modifier: Modifier = Modifier
@@ -304,12 +318,13 @@ fun GroupsVisualBrowseGrid(
   var refreshing by remember { mutableStateOf(false) }
   val pullState = rememberPullToRefreshState()
   val gridState = rememberLazyGridState()
+  val lineListState = rememberLazyListState()
   val endReached = rememberUpdatedState(state.groupsEndReached)
   val haptics = LocalHapticFeedback.current
 
   // Enrich only what is laid out on screen (visibleItemsInfo excludes prefetched items); re-requests when a
-  // visible card's date or attention changes, and lets the ViewModel cancel tiles that scrolled off.
-  // Leaving the grid (tab switch) cancels any in-flight enrichment. Wait for scroll idle so flings
+  // visible card's date, attention, or layout changes, and lets the ViewModel cancel cards that scrolled off.
+  // Leaving the Groups surface (tab switch) cancels any in-flight enrichment. Wait for scroll idle so flings
   // do not start cover I/O for tiles that are only briefly on screen.
   DisposableEffect(Unit) {
     onDispose { onVisibleCards(emptyList()) }
@@ -317,13 +332,30 @@ fun GroupsVisualBrowseGrid(
 
   val cardsById = remember(state.groupCards) { state.groupCards.associateBy { it.threadId } }
 
-  LaunchedEffect(gridState, cardsById) {
+  LaunchedEffect(gridState, lineListState, cardsById, state.lineGroupLayoutEnabled) {
     snapshotFlow {
-      if (gridState.isScrollInProgress) {
+      val isScrolling = if (state.lineGroupLayoutEnabled) lineListState.isScrollInProgress else gridState.isScrollInProgress
+      if (isScrolling) {
         null
       } else {
-        gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-          (info.key as? Long)?.let { cardsById[it] }?.let { VisibleCard(it.threadId, it.enrichKey) }
+        if (state.lineGroupLayoutEnabled) {
+          lineListState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (info.key as? Long)?.let { cardsById[it] }?.let {
+              VisibleCard(
+                it.threadId,
+                it.enrichKey.copy(includeCoverMedia = false)
+              )
+            }
+          }
+        } else {
+          gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (info.key as? Long)?.let { cardsById[it] }?.let {
+              VisibleCard(
+                it.threadId,
+                it.enrichKey.copy(includeCoverMedia = true)
+              )
+            }
+          }
         }
       }
     }
@@ -332,11 +364,16 @@ fun GroupsVisualBrowseGrid(
       .collect { onVisibleCards(it!!) }
   }
 
-  LaunchedEffect(gridState) {
+  LaunchedEffect(gridState, lineListState, state.lineGroupLayoutEnabled) {
     snapshotFlow {
-      val info = gridState.layoutInfo
-      val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-      !endReached.value && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+      val (itemCount, lastIndex) = if (state.lineGroupLayoutEnabled) {
+        val layout = lineListState.layoutInfo
+        layout.totalItemsCount to (layout.visibleItemsInfo.lastOrNull()?.index ?: -1)
+      } else {
+        val layout = gridState.layoutInfo
+        layout.totalItemsCount to (layout.visibleItemsInfo.lastOrNull()?.index ?: -1)
+      }
+      !endReached.value && itemCount > 0 && lastIndex >= itemCount - LOAD_MORE_THRESHOLD
     }
       .distinctUntilChanged()
       .filter { it }
@@ -410,31 +447,400 @@ fun GroupsVisualBrowseGrid(
         modifier = Modifier.align(Alignment.TopCenter)
       )
 
-      LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+      if (state.lineGroupLayoutEnabled) {
+        LazyColumn(
+          state = lineListState,
+          contentPadding = PaddingValues(12.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+            .testTag(GroupsVisualBrowseTestTags.GRID)
+        ) {
+          items(items = state.groupCards, key = { it.threadId }, contentType = { "group-line" }) { card ->
+            val expandedMessages = state.expandedGroupMessages?.takeIf { it.threadId == card.threadId }
+            GroupLineCard(
+              card = card,
+              enrichment = enrichment[card.threadId],
+              expandedMessages = expandedMessages,
+              onOpen = { onOpenGroup(card) },
+              onToggle = { if (expandedMessages != null) onCollapseGroup() else onExpandGroup(card.threadId) },
+              onLongClick = { onThreadLongPress(card.threadId, it) },
+              onLoadOlder = { onLoadOlderGroupMessages(card.threadId) },
+              onRetry = { onExpandGroup(card.threadId) }
+            )
+          }
+        }
+      } else {
+        LazyVerticalGrid(
+          state = gridState,
+          columns = GridCells.Fixed(2),
+          contentPadding = PaddingValues(16.dp),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+          modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+            .testTag(GroupsVisualBrowseTestTags.GRID)
+        ) {
+          items(
+            items = state.groupCards,
+            key = { it.threadId },
+            contentType = { if (it.attention != GroupAttentionKind.NONE) "attention" else "cover" }
+          ) { card ->
+            GroupCoverCard(
+              card = card,
+              enrichment = enrichment[card.threadId],
+              onClick = { onOpenGroup(card) },
+              onLongClick = { onThreadLongPress(card.threadId, it) }
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GroupLineCard(
+  card: GroupBrowseCard,
+  enrichment: CardEnrichment?,
+  expandedMessages: ExpandedGroupMessages?,
+  onOpen: () -> Unit,
+  onToggle: () -> Unit,
+  onLongClick: (View) -> Unit,
+  onLoadOlder: () -> Unit,
+  onRetry: () -> Unit
+) {
+  val anchor = LocalView.current
+  val chevronRotation by animateFloatAsState(
+    targetValue = if (expandedMessages != null) 90f else 0f,
+    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    label = "group-preview-chevron"
+  )
+  val previewTexts = buildList {
+    enrichment?.extraSnippets?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+    card.snippet.takeIf { it.isNotBlank() }?.let { add(it) }
+  }.takeLast(2)
+  val attention = card.attention != GroupAttentionKind.NONE
+
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = if (attention) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    modifier = Modifier
+      .fillMaxWidth()
+      .alpha(if (card.isUnread) 1f else READ_ALPHA)
+      .combinedClickable(
+        onClick = onOpen,
+        onLongClick = { onLongClick(anchor) }
+      )
+  ) {
+    Column(modifier = Modifier.animateContentSize()) {
+      Row(
         modifier = Modifier
-          .fillMaxSize()
-          .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
-          .testTag(GroupsVisualBrowseTestTags.GRID)
+          .fillMaxWidth()
+          .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        items(
-          items = state.groupCards,
-          key = { it.threadId },
-          contentType = { if (it.attention != GroupAttentionKind.NONE) "attention" else "cover" }
-        ) { card ->
-          GroupCoverCard(
-            card = card,
-            enrichment = enrichment[card.threadId],
-            onClick = { onOpenGroup(card) },
-            onLongClick = { onThreadLongPress(card.threadId, it) }
+        AvatarImage(
+          recipientId = card.recipientId,
+          modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+        )
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .padding(horizontal = 10.dp)
+        ) {
+          Text(
+            text = card.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+          )
+          if (previewTexts.isEmpty()) {
+            Text(
+              text = stringResource(R.string.GroupsVisualBrowse__no_message_preview),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          } else {
+            previewTexts.forEach { preview ->
+              Text(
+                text = preview,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
+          }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+          if (card.pinRank != null) PinMark()
+          if (card.unreadCount > 0) UnreadBadge(card.unreadCount, card.muted)
+          IconButton(onClick = onToggle, modifier = Modifier.size(40.dp)) {
+            Icon(
+              imageVector = SignalIcons.ChevronRight.imageVector,
+              contentDescription = stringResource(
+                if (expandedMessages != null) R.string.GroupsVisualBrowse__collapse else R.string.GroupsVisualBrowse__expand
+              ),
+              modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
+            )
+          }
+        }
+      }
+
+      if (expandedMessages != null) {
+        androidx.compose.material3.HorizontalDivider()
+        when {
+          expandedMessages.loading -> Text(
+            text = stringResource(R.string.GroupsVisualBrowse__loading_messages),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
+          )
+          expandedMessages.error && expandedMessages.messages.isEmpty() -> TextButton(
+            onClick = onRetry,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+          ) {
+            Text(stringResource(R.string.GroupsVisualBrowse__retry_loading_messages))
+          }
+          else -> ExpandedGroupMessageList(
+            messages = expandedMessages,
+            onLoadOlder = onLoadOlder
           )
         }
       }
     }
+  }
+}
+
+@Composable
+private fun ExpandedGroupMessageList(
+  messages: ExpandedGroupMessages,
+  onLoadOlder: () -> Unit
+) {
+  val listState = rememberLazyListState()
+  LaunchedEffect(listState, messages.messages.size, messages.hasMore, messages.loadingOlder) {
+    snapshotFlow {
+      val layout = listState.layoutInfo
+      val lastVisible = layout.visibleItemsInfo.maxOfOrNull { it.index } ?: -1
+      messages.hasMore && !messages.loadingOlder && layout.totalItemsCount > 0 && lastVisible >= layout.totalItemsCount - 6
+    }
+      .distinctUntilChanged()
+      .filter { it }
+      .collect { onLoadOlder() }
+  }
+
+  Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+    if (messages.loadingOlder) {
+      Text(
+        text = stringResource(R.string.GroupsVisualBrowse__loading_messages),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.CenterHorizontally)
+      )
+    } else if (messages.error) {
+      TextButton(onClick = onLoadOlder, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(stringResource(R.string.GroupsVisualBrowse__retry_loading_messages))
+      }
+    }
+    LazyColumn(
+      state = listState,
+      reverseLayout = true,
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(max = 480.dp)
+        .testTag(GroupsVisualBrowseTestTags.EXPANDED_MESSAGES)
+    ) {
+      itemsIndexed(
+        items = messages.messages,
+        key = { _, message -> message.id },
+        contentType = { _, message -> if (message.media.isEmpty()) "text-message" else "media-message" }
+      ) { index, message ->
+        val older = messages.messages.getOrNull(index + 1)
+        val newer = messages.messages.getOrNull(index - 1)
+        val startsCluster = ChatCaptureRules.clusterStarts(
+          currentTimestamp = message.dateSent,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          olderTimestamp = older?.dateSent,
+          olderSender = older?.senderId?.toLong(),
+          olderIsUpdate = older?.isUpdate == true
+        )
+        val endsCluster = ChatCaptureRules.clusterEnds(
+          currentTimestamp = message.dateSent,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          hasReactions = message.reactions.isNotEmpty(),
+          newerTimestamp = newer?.dateSent,
+          newerSender = newer?.senderId?.toLong(),
+          newerIsUpdate = newer?.isUpdate == true
+        )
+        ExpandedGroupMessageRow(
+          message = message,
+          startsCluster = startsCluster,
+          endsCluster = endsCluster,
+          senderNameColor = expandedMessageNameColor(message.senderId, messages.messages)
+        )
+      }
+    }
+    if (!messages.hasMore && messages.messages.isNotEmpty()) {
+      Text(
+        text = stringResource(R.string.GroupsVisualBrowse__beginning_of_conversation),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(4.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun expandedMessageNameColor(senderId: RecipientId, messagesNewestFirst: List<ExpandedGroupMessage>): Color {
+  val senderKeys = ChatCaptureRules.incomingSenderKeys(
+    messagesNewestFirst.asReversed().map { it.senderId.toLong() to it.outgoing }
+  )
+  val index = ChatCaptureRules.nameColorIndex(senderId.toLong(), senderKeys)
+  return NameColors.all[index % NameColors.all.size].resolve()
+}
+
+@Composable
+private fun ExpandedGroupMessageRow(
+  message: ExpandedGroupMessage,
+  startsCluster: Boolean,
+  endsCluster: Boolean,
+  senderNameColor: Color
+) {
+  val corners = ChatCaptureRules.bubbleCorners(message.outgoing, startsCluster, endsCluster)
+  val dateText = ChatCaptureRules.formatTime12(message.dateSent)
+  if (message.isUpdate) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 5.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      if (message.body.isNotBlank()) {
+        Text(
+          text = message.body,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+      }
+      Text(dateText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    return
+  }
+
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = corners.topSpacing.dp, bottom = corners.bottomSpacing.dp),
+    horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
+    verticalAlignment = Alignment.Bottom
+  ) {
+    if (!message.outgoing) {
+      Spacer(modifier = Modifier.width(32.dp))
+    }
+    Column(
+      modifier = Modifier
+        .widthIn(max = if (message.media.isNotEmpty()) 280.dp else 300.dp)
+        .clip(
+          RoundedCornerShape(
+            topStart = corners.topStart.dp,
+            topEnd = corners.topEnd.dp,
+            bottomEnd = corners.bottomEnd.dp,
+            bottomStart = corners.bottomStart.dp
+          )
+        )
+        .background(
+          if (message.outgoing) MaterialTheme.colorScheme.surfaceContainerHighest
+          else MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+        .padding(if (message.media.isEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp))
+    ) {
+      if (!message.outgoing && startsCluster) {
+        Text(
+          text = message.senderName,
+          style = MaterialTheme.typography.labelSmall,
+          color = senderNameColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+      }
+      if (!message.quoteBody.isNullOrBlank()) {
+        MessageQuotePreview(message.quoteAuthorName.orEmpty(), message.quoteBody)
+      }
+      if (message.body.isNotBlank()) {
+        Text(
+          text = message.body,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = if (message.media.isNotEmpty()) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier
+        )
+      }
+      message.media.forEachIndexed { index, media ->
+        ExpandedGroupImage(
+          media = media,
+          corners = corners,
+          imageIsLastContent = index == message.media.lastIndex && message.body.isBlank()
+        )
+      }
+      Text(
+        text = dateText,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+          .align(Alignment.End)
+          .padding(horizontal = 8.dp, vertical = 4.dp)
+      )
+    }
+    if (!message.outgoing && endsCluster) {
+      AvatarImage(
+        recipientId = message.senderId,
+        modifier = Modifier
+          .padding(start = 6.dp, bottom = 2.dp)
+          .size(26.dp)
+          .clip(CircleShape)
+      )
+    }
+  }
+  if (message.reactions.isNotEmpty()) {
+    MessageReactions(message.reactions.map { it.emoji to it.authorName })
+  }
+}
+
+@Composable
+private fun ExpandedGroupImage(
+  media: CoverMedia,
+  corners: ChatCaptureRules.BubbleCorners,
+  imageIsLastContent: Boolean
+) {
+  val imageShape = RoundedCornerShape(
+    topStart = corners.topStart.dp,
+    topEnd = corners.topEnd.dp,
+    bottomEnd = if (imageIsLastContent) corners.bottomEnd.dp else 0.dp,
+    bottomStart = if (imageIsLastContent) corners.bottomStart.dp else 0.dp
+  )
+  BoxWithConstraints(
+    modifier = Modifier
+      .widthIn(max = 280.dp)
+      .heightIn(max = 360.dp)
+      .clip(imageShape)
+  ) {
+    GlideImage(
+      model = DecryptableUri(media.uri, contentType = media.contentType),
+      imageSize = DpSize(width = maxWidth.coerceAtMost(280.dp), height = maxHeight.coerceAtMost(360.dp)),
+      scaleType = GlideImageScaleType.FIT_CENTER,
+      modifier = Modifier.fillMaxSize()
+    )
   }
 }
 
@@ -1203,6 +1609,9 @@ fun ChatsListWithGroupsMode(
               onLoadMore = viewModel::loadMore,
               onOpenGroup = onOpenGroup,
               onThreadLongPress = onThreadLongPress,
+              onExpandGroup = viewModel::expandGroup,
+              onCollapseGroup = viewModel::collapseGroup,
+              onLoadOlderGroupMessages = viewModel::loadOlderGroupMessages,
               onPullUnread = { viewModel.setUnreadOnly(true) },
               onClearUnread = { viewModel.clearUnreadFilter() }
             )
