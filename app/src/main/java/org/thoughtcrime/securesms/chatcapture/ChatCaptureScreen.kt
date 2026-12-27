@@ -637,11 +637,6 @@ internal fun ReplayUpdate(message: ChatCaptureMessage) {
         textAlign = TextAlign.Center
       )
     }
-    Text(
-      text = ChatCaptureRules.formatTime12(message.sentTimestamp),
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
   }
 }
 
@@ -678,7 +673,14 @@ internal fun ReplayBubble(
       modifier = Modifier.fillMaxWidth()
     ) {
       if (groupChat && !message.isOutgoing) {
-        Spacer(modifier = Modifier.width(36.dp))
+        Box(
+          modifier = Modifier.width(36.dp),
+          contentAlignment = Alignment.BottomStart
+        ) {
+          if (showAvatar) {
+            AvatarImage(recipientId = message.senderId, modifier = Modifier.size(28.dp))
+          }
+        }
       }
       Surface(
         color = if (message.isOutgoing) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -707,7 +709,7 @@ internal fun ReplayBubble(
               decoded = decoded,
               allowFullImageView = preloadedImages == null,
               corners = bubbleCorners,
-              imageIsLastContent = message.body.isBlank() && index == message.images.lastIndex,
+              imageIsLastContent = message.body.isBlank() && !showTime && index == message.images.lastIndex,
               modifier = Modifier
             )
           }
@@ -733,9 +735,6 @@ internal fun ReplayBubble(
               if (message.isOutgoing) {
                 ReceiptMark(message.receipt)
               }
-            }
-            if (showAvatar) {
-              AvatarImage(recipientId = message.senderId, modifier = Modifier.size(28.dp))
             }
           }
         }

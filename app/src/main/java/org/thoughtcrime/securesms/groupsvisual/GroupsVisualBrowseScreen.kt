@@ -733,7 +733,6 @@ private fun ExpandedGroupMessageRow(
           textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
       }
-      Text(dateText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     return
   }
@@ -746,7 +745,20 @@ private fun ExpandedGroupMessageRow(
     verticalAlignment = Alignment.Bottom
   ) {
     if (!message.outgoing) {
-      Spacer(modifier = Modifier.width(32.dp))
+      Box(
+        modifier = Modifier.width(32.dp),
+        contentAlignment = Alignment.BottomStart
+      ) {
+        if (endsCluster) {
+          AvatarImage(
+            recipientId = message.senderId,
+            modifier = Modifier
+              .padding(bottom = 2.dp)
+              .size(26.dp)
+              .clip(CircleShape)
+          )
+        }
+      }
     }
     Column(
       modifier = Modifier
@@ -778,19 +790,19 @@ private fun ExpandedGroupMessageRow(
       if (!message.quoteBody.isNullOrBlank()) {
         MessageQuotePreview(message.quoteAuthorName.orEmpty(), message.quoteBody)
       }
+      message.media.forEachIndexed { index, media ->
+        ExpandedGroupImage(
+          media = media,
+          corners = corners,
+          imageIsLastContent = index == message.media.lastIndex && message.body.isBlank()
+        )
+      }
       if (message.body.isNotBlank()) {
         Text(
           text = message.body,
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurface,
           modifier = if (message.media.isNotEmpty()) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier
-        )
-      }
-      message.media.forEachIndexed { index, media ->
-        ExpandedGroupImage(
-          media = media,
-          corners = corners,
-          imageIsLastContent = index == message.media.lastIndex && message.body.isBlank()
         )
       }
       Text(
@@ -800,15 +812,6 @@ private fun ExpandedGroupMessageRow(
         modifier = Modifier
           .align(Alignment.End)
           .padding(horizontal = 8.dp, vertical = 4.dp)
-      )
-    }
-    if (!message.outgoing && endsCluster) {
-      AvatarImage(
-        recipientId = message.senderId,
-        modifier = Modifier
-          .padding(start = 6.dp, bottom = 2.dp)
-          .size(26.dp)
-          .clip(CircleShape)
       )
     }
   }
