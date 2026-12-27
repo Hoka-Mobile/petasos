@@ -1476,62 +1476,148 @@ private fun QuickListsTab() {
     return
   }
 
-  if (rows.isEmpty()) {
-    Column(
-      modifier = Modifier.fillMaxSize().padding(24.dp),
-      verticalArrangement = Arrangement.Center,
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      Text(
-        text = stringResource(R.string.QuickSend__lists_empty),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyLarge
-      )
-      TextButton(onClick = { showManager = true }) {
-        Text(stringResource(R.string.QuickSend__new_list))
-      }
-    }
-    return
-  }
-
   Column(modifier = Modifier.fillMaxSize()) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-      horizontalArrangement = Arrangement.End
+    Surface(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+      shape = RoundedCornerShape(24.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-      TextButton(onClick = { showManager = true }) {
-        Text(stringResource(R.string.QuickSend__new_list))
+      Column(modifier = Modifier.padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Box(
+            modifier = Modifier
+              .size(56.dp)
+              .clip(CircleShape)
+              .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = SignalIcons.Send.imageVector,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              modifier = Modifier.size(28.dp)
+            )
+          }
+          Spacer(modifier = Modifier.width(14.dp))
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = stringResource(R.string.QuickSend__quick_lists),
+              style = MaterialTheme.typography.titleLarge,
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+              text = stringResource(R.string.QuickSend__quick_lists_description),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+        }
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          QuickListStepIcon(SignalIcons.Group)
+          QuickListStepIcon(SignalIcons.Person)
+          Icon(
+            imageVector = SignalIcons.ArrowEnd.imageVector,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+          )
+          QuickListStepIcon(SignalIcons.Send)
+          Spacer(modifier = Modifier.weight(1f))
+          TextButton(onClick = { showManager = true }) {
+            Icon(
+              imageVector = SignalIcons.Plus.imageVector,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp)
+            )
+            Text(
+              text = stringResource(R.string.QuickSend__new_list),
+              modifier = Modifier.padding(start = 4.dp)
+            )
+          }
+        }
       }
     }
-    LazyColumn(
-      contentPadding = PaddingValues(vertical = 8.dp),
-      modifier = Modifier.weight(1f)
-    ) {
-      items(rows, key = { it.listId }) { row ->
-        QuickListRow(
-          row = row,
-          relativeTime = if (row.date > 0L) {
-            DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
-          } else {
-            ""
-          },
-          onOpen = {
-            val host = activity as? Activity ?: return@QuickListRow
-            PetasosMotion.haptic(host.window.decorView)
-            MainNavigator.get(host).goToConversation(
-              row.recipientId,
-              row.threadId,
-              ThreadTable.DistributionTypes.DEFAULT,
-              -1
-            )
-          },
-          onPhoto = {
-            context.startActivity(QuickListMembersActivity.intent(context, row.listId))
-          },
-          onEdit = { editListId = row.listId }
+
+    if (rows.isEmpty()) {
+      Column(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .padding(horizontal = 28.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+      ) {
+        Icon(
+          imageVector = SignalIcons.Group.imageVector,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(44.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+          text = stringResource(R.string.QuickSend__lists_empty),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
       }
+    } else {
+      LazyColumn(
+        contentPadding = PaddingValues(bottom = 16.dp),
+        modifier = Modifier.weight(1f)
+      ) {
+        items(rows, key = { it.listId }) { row ->
+          QuickListRow(
+            row = row,
+            relativeTime = if (row.date > 0L) {
+              DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
+            } else {
+              ""
+            },
+            onOpen = {
+              val host = activity as? Activity ?: return@QuickListRow
+              PetasosMotion.haptic(host.window.decorView)
+              MainNavigator.get(host).goToConversation(
+                row.recipientId,
+                row.threadId,
+                ThreadTable.DistributionTypes.DEFAULT,
+                -1
+              )
+            },
+            onPhoto = {
+              context.startActivity(QuickListMembersActivity.intent(context, row.listId))
+            },
+            onEdit = { editListId = row.listId }
+          )
+        }
+      }
     }
+  }
+}
+
+@Composable
+private fun QuickListStepIcon(icon: SignalIcons) {
+  Box(
+    modifier = Modifier
+      .size(32.dp)
+      .clip(CircleShape)
+      .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    contentAlignment = Alignment.Center
+  ) {
+    Icon(
+      imageVector = icon.imageVector,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(18.dp)
+    )
   }
 }
 

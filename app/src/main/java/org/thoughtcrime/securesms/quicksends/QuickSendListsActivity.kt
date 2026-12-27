@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -97,16 +96,24 @@ internal fun QuickSendListsScreen(onBack: () -> Unit, initialListId: Long? = nul
             IconButton(onClick = onBack) {
               Icon(imageVector = SignalIcons.ArrowStart.imageVector, contentDescription = stringResource(R.string.QuickSend__back))
             }
+          },
+          actions = {
+            TextButton(onClick = {
+              draftName = ""
+              naming = true
+            }) {
+              Icon(
+                imageVector = SignalIcons.Plus.imageVector,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+              )
+              Text(
+                text = stringResource(R.string.QuickSend__new_list),
+                modifier = Modifier.padding(start = 4.dp)
+              )
+            }
           }
         )
-      },
-      floatingActionButton = {
-        FloatingActionButton(onClick = {
-          draftName = ""
-          naming = true
-        }) {
-          Icon(imageVector = SignalIcons.Plus.imageVector, contentDescription = stringResource(R.string.QuickSend__new_list))
-        }
       }
     ) { padding ->
       if (lists.isEmpty()) {

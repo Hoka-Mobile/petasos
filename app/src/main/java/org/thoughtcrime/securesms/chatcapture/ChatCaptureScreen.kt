@@ -688,7 +688,7 @@ internal fun ReplayBubble(
         shape = bubbleShape,
         modifier = if (message.images.isNotEmpty()) Modifier.width(previewWidthDp.dp) else Modifier.widthIn(max = maxBubbleWidth)
       ) {
-        Column(modifier = if (message.images.isEmpty()) Modifier.padding(10.dp) else Modifier) {
+        Column(modifier = if (message.images.isEmpty()) Modifier.padding(horizontal = 10.dp, vertical = 12.dp) else Modifier) {
           if (showSenderName && message.senderName.isNotBlank()) {
             Text(
               text = message.senderName,
