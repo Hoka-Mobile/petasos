@@ -881,7 +881,11 @@ private fun ExpandedGroupImage(
   ) {
     if (media.uri != null) {
       GlideImage(
-        model = DecryptableUri(media.uri, contentType = media.contentType),
+        model = DecryptableUri(
+          uri = media.uri,
+          thumbnailTimeUs = media.thumbnailTimeUs,
+          contentType = media.contentType
+        ),
         imageSize = DpSize(width = maxWidth.coerceAtMost(280.dp), height = maxHeight.coerceAtMost(360.dp)),
         scaleType = GlideImageScaleType.FIT_CENTER,
         modifier = Modifier.fillMaxSize()

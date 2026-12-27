@@ -140,7 +140,8 @@ data class ExpandedGroupMedia(
   val attachmentId: AttachmentId,
   val uri: Uri?,
   val contentType: String?,
-  val transferState: Int
+  val transferState: Int,
+  val thumbnailTimeUs: Long = 0
 )
 
 data class ExpandedGroupReaction(

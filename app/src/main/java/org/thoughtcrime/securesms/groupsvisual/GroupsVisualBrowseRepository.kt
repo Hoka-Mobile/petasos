@@ -28,6 +28,7 @@ object GroupsVisualBrowseRepository {
 
   private const val MAX_COVERS = 2
   private const val EXTRA_SNIPPET_SCAN = 3
+  private const val VIDEO_THUMBNAIL_TIME_US = 1_000L
   const val GROUP_MESSAGE_PAGE_SIZE = 40
 
   fun selectedTab(): InboxBrowseTab = SignalStore.groupsVisualBrowse.inboxTab
@@ -100,7 +101,16 @@ object GroupsVisualBrowseRepository {
           attachmentId = attachment.attachmentId,
           uri = attachment.uri,
           contentType = attachment.contentType,
-          transferState = attachment.transferState
+          transferState = attachment.transferState,
+          thumbnailTimeUs = if (slide.hasVideo()) {
+            attachment.transformProperties
+              ?.takeIf { !it.skipTransform }
+              ?.videoTrimStartTimeUs
+              ?.takeIf { it > 0L }
+              ?: VIDEO_THUMBNAIL_TIME_US
+          } else {
+            0L
+          }
         )
       }
     } else {
