@@ -144,6 +144,16 @@ class ChatsSettingsScreenTest {
   }
 
   @Test
+  fun givenLineGroupLayoutOff_whenToggleClicked_thenIExpectEnabledEvent() {
+    setContent(createState(lineGroupLayoutEnabled = false))
+
+    scrollTo(ChatsSettingsTestTags.ROW_LINE_GROUP_LAYOUT)
+    composeTestRule.onNodeWithTag(ChatsSettingsTestTags.ROW_LINE_GROUP_LAYOUT).performClick()
+
+    assertThat(events).contains(ChatsSettingsEvents.LineGroupLayoutChanged(true))
+  }
+
+  @Test
   fun `stories is not nested in Chats`() {
     setContent(createState())
 
@@ -378,7 +388,8 @@ class ChatsSettingsScreenTest {
     plaintextExportProgress: BackupCreationProgress = BackupCreationProgress.Idle,
     chatExportState: ChatExportState = ChatExportState.None,
     shouldAutoplayStickersAndGifs: Boolean = false,
-    webLinkPreviewImagesEnabled: Boolean = true
+    webLinkPreviewImagesEnabled: Boolean = true,
+    lineGroupLayoutEnabled: Boolean = false
   ): ChatsSettingsState {
     return ChatsSettingsState(
       generateLinkPreviews = generateLinkPreviews,
@@ -395,7 +406,8 @@ class ChatsSettingsScreenTest {
       plaintextExportProgress = plaintextExportProgress,
       chatExportState = chatExportState,
       shouldAutoplayStickersAndGifs = shouldAutoplayStickersAndGifs,
-      webLinkPreviewImagesEnabled = webLinkPreviewImagesEnabled
+      webLinkPreviewImagesEnabled = webLinkPreviewImagesEnabled,
+      lineGroupLayoutEnabled = lineGroupLayoutEnabled
     )
   }
 }

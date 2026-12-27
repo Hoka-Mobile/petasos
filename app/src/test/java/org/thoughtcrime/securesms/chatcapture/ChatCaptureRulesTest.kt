@@ -45,6 +45,18 @@ class ChatCaptureRulesTest {
   }
 
   @Test
+  fun `capture image display size stays within standard chat media bounds`() {
+    assertEquals(720 to 540, captureImageDisplaySize(width = 4000, height = 3000, maxWidth = 720, maxHeight = 960))
+    assertEquals(480 to 960, captureImageDisplaySize(width = 2000, height = 4000, maxWidth = 720, maxHeight = 960))
+    assertEquals(240 to 180, captureImageDisplaySize(width = 240, height = 180, maxWidth = 720, maxHeight = 960))
+  }
+
+  @Test
+  fun `capture image preview uses half display width and four by five crop`() {
+    assertEquals(200 to 250, captureImagePreviewSize(screenWidthDp = 400))
+  }
+
+  @Test
   fun `messages reconstruct oldest first`() {
     data class Row(override val id: Long, override val sentTimestamp: Long) : ChatCaptureRules.Stamp
     val ordered = ChatCaptureRules.chronological(
@@ -63,10 +75,10 @@ class ChatCaptureRulesTest {
   }
 
   @Test
-  fun `formats sent time as 24 hour clock`() {
+  fun `formats sent time as twelve hour clock`() {
     val utc = TimeZone.getTimeZone("UTC")
     val thirteenOhFive = 13L * 60 * 60 * 1000 + 5L * 60 * 1000
-    assertEquals("13:05", ChatCaptureRules.formatTime24(thirteenOhFive, utc))
+    assertEquals("1:05 PM", ChatCaptureRules.formatTime12(thirteenOhFive, utc))
     assertTrue(
       ChatCaptureRules.showsMessageTime(
         currentTimestamp = thirteenOhFive,
@@ -96,7 +108,31 @@ class ChatCaptureRulesTest {
         timeZone = utc
       )
     )
-    assertEquals("00:00", ChatCaptureRules.formatTime24(0L, utc))
+    assertEquals("12:00 AM", ChatCaptureRules.formatTime12(0L, utc))
+    assertEquals("12:00 PM", ChatCaptureRules.formatTime12(12L * 60 * 60 * 1000, utc))
+  }
+
+  @Test
+  fun `cluster boundaries use opposite-side corners for incoming and outgoing messages`() {
+    val incomingStart = ChatCaptureRules.bubbleCorners(isOutgoing = false, startsCluster = true, endsCluster = false)
+    assertEquals(18, incomingStart.topStart)
+    assertEquals(4, incomingStart.bottomStart)
+    assertEquals(18, incomingStart.bottomEnd)
+
+    val outgoingMiddle = ChatCaptureRules.bubbleCorners(isOutgoing = true, startsCluster = false, endsCluster = false)
+    assertEquals(18, outgoingMiddle.topStart)
+    assertEquals(4, outgoingMiddle.topEnd)
+    assertEquals(4, outgoingMiddle.bottomEnd)
+    assertEquals(18, outgoingMiddle.bottomStart)
+  }
+
+  @Test
+  fun `cluster boundaries split on sender day update and timeout`() {
+    val t = 10L * 60 * 60 * 1000
+    assertFalse(ChatCaptureRules.clusterStarts(t + 60_000, 1, false, t, 1, false))
+    assertTrue(ChatCaptureRules.clusterStarts(t + 60_000, 2, false, t, 1, false))
+    assertTrue(ChatCaptureRules.clusterStarts(t + ChatCaptureRules.CLUSTER_WINDOW_MILLIS + 1, 1, false, t, 1, false))
+    assertTrue(ChatCaptureRules.clusterStarts(25L * 60 * 60 * 1000, 1, false, t, 1, false, TimeZone.getTimeZone("UTC")))
   }
 
   @Test

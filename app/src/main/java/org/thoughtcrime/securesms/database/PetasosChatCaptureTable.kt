@@ -57,6 +57,8 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
     const val MESSAGE_UPDATE = "is_update"
     const val MESSAGE_RECEIPT = "receipt"
     const val MESSAGE_FORCE_TIME = "force_time"
+    const val MESSAGE_QUOTE_AUTHOR = "quote_author"
+    const val MESSAGE_QUOTE_BODY = "quote_body"
 
     const val REACTION_TABLE = "petasos_chat_capture_reaction"
     const val REACTION_ID = "_id"
@@ -107,7 +109,9 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
           $MESSAGE_SENT INTEGER NOT NULL,
           $MESSAGE_UPDATE INTEGER NOT NULL DEFAULT 0,
           $MESSAGE_RECEIPT INTEGER NOT NULL DEFAULT 0,
-          $MESSAGE_FORCE_TIME INTEGER NOT NULL DEFAULT 0
+          $MESSAGE_FORCE_TIME INTEGER NOT NULL DEFAULT 0,
+          $MESSAGE_QUOTE_AUTHOR TEXT,
+          $MESSAGE_QUOTE_BODY TEXT
         )
       """.trimIndent(),
       """
@@ -168,7 +172,9 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
     val reactions: List<Pair<String, Pair<RecipientId, String>>>,
     val images: List<Pair<String, String>>,
     val receipt: ChatCaptureReceipt = ChatCaptureReceipt.NONE,
-    val forceTime: Boolean = false
+    val forceTime: Boolean = false,
+    val quoteAuthorName: String? = null,
+    val quoteBody: String? = null
   )
 
   fun insertCapture(
@@ -219,6 +225,8 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
             put(MESSAGE_UPDATE, if (message.isUpdate) 1 else 0)
             put(MESSAGE_RECEIPT, message.receipt.ordinal)
             put(MESSAGE_FORCE_TIME, if (message.forceTime) 1 else 0)
+            put(MESSAGE_QUOTE_AUTHOR, message.quoteAuthorName)
+            put(MESSAGE_QUOTE_BODY, message.quoteBody)
           }
         )
         message.reactions.forEach { (emoji, author) ->
@@ -342,6 +350,8 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
         isUpdate = cursor.requireBoolean(MESSAGE_UPDATE),
         reactions = loadReactions(messageId),
         images = loadImages(messageId),
+        quoteAuthorName = cursor.getString(cursor.getColumnIndexOrThrow(MESSAGE_QUOTE_AUTHOR)),
+        quoteBody = cursor.getString(cursor.getColumnIndexOrThrow(MESSAGE_QUOTE_BODY)),
         receipt = ChatCaptureReceipt.fromStored(cursor.getInt(cursor.getColumnIndexOrThrow(MESSAGE_RECEIPT))),
         forceTime = cursor.requireBoolean(MESSAGE_FORCE_TIME)
       )
@@ -360,6 +370,20 @@ class PetasosChatCaptureTable(context: Context, databaseHelper: SignalDatabase) 
   fun deleteCapture(captureId: Long) {
     writableDatabase.delete(TABLE_NAME, "$ID = ?", arrayOf(captureId.toString()))
     Log.i(TAG, "Deleted capture id=$captureId")
+  }
+
+  fun getImageFiles(): List<Pair<Long, String>> {
+    return readableDatabase.query(IMAGE_TABLE, arrayOf(IMAGE_ID, IMAGE_PATH), null, null, null, null, null)
+      .readToList { cursor ->
+        cursor.requireLong(IMAGE_ID) to cursor.requireNonNullString(IMAGE_PATH)
+      }
+  }
+
+  fun updateImagePath(imageId: Long, filePath: String): Boolean {
+    val values = ContentValues().apply {
+      put(IMAGE_PATH, filePath)
+    }
+    return writableDatabase.update(IMAGE_TABLE, values, "$IMAGE_ID = ?", arrayOf(imageId.toString())) == 1
   }
 
   private fun loadReactions(messageId: Long): List<ChatCaptureReaction> {

@@ -238,11 +238,8 @@ class ChatFolderTables(context: Context?, databaseHelper: SignalDatabase?) : Dat
    */
   fun getUnreadCountAndEmptyAndMutedStatusForFolders(folders: List<ChatFolderRecord>): HashMap<Long, Triple<Int, Boolean, Boolean>> {
     val map: HashMap<Long, Triple<Int, Boolean, Boolean>> = hashMapOf()
-    folders.map { folder ->
-      val unreadCount = SignalDatabase.threads.getUnreadCountByChatFolder(folder)
-      val isEmpty = !SignalDatabase.threads.hasChatInFolder(folder)
-      val isMuted = !SignalDatabase.threads.hasUnmutedChatsInFolder(folder)
-      map[folder.id] = Triple(unreadCount, isEmpty, isMuted)
+    folders.forEach { folder ->
+      map[folder.id] = SignalDatabase.threads.getChatFolderStatus(folder)
     }
     return map
   }

@@ -35,7 +35,8 @@ object CarelessWhisperMonitor {
    * @param outcome what happened to it; a [CarelessWhisperTargetOutcome.MISSING] target is only
    * stealthy when [CarelessWhisperClassifier.isMissingTargetStealthy] holds, otherwise it is pending.
    * @param receiptSent whether a client delivery receipt was actually enqueued for this envelope.
-   * @param sentTimestamp the envelope's sender timestamp, used to collapse replays of one logical event.
+   * @param sentTimestamp sender-controlled timestamp retained for event history.
+   * @param envelopeId server-assigned envelope id used to collapse true redeliveries.
    */
   @JvmStatic
   fun onReaction(
@@ -47,10 +48,11 @@ object CarelessWhisperMonitor {
     targetSentTimestamp: Long,
     serverTimestamp: Long?,
     receiptSent: Boolean,
-    sentTimestamp: Long?
+    sentTimestamp: Long?,
+    envelopeId: String? = null
   ) {
     val missingStealthy = outcome == CarelessWhisperTargetOutcome.MISSING && missingTargetIsStealthy(sender, threadRecipient, targetSentTimestamp, serverTimestamp)
-    record(sender, threadRecipient, CarelessWhisperClassifier.classifyReaction(isRemove, targetIsSender, outcome, missingStealthy), receiptSent, sentTimestamp)
+    record(sender, threadRecipient, CarelessWhisperClassifier.classifyReaction(isRemove, targetIsSender, outcome, missingStealthy), receiptSent, sentTimestamp, envelopeId)
   }
 
   /** A remote delete arrived. [applied] is whether a visible message was removed by it. */
@@ -64,10 +66,11 @@ object CarelessWhisperMonitor {
     targetSentTimestamp: Long,
     serverTimestamp: Long?,
     receiptSent: Boolean,
-    sentTimestamp: Long?
+    sentTimestamp: Long?,
+    envelopeId: String? = null
   ) {
     val missingStealthy = !targetExists && missingTargetIsStealthy(sender, threadRecipient, targetSentTimestamp, serverTimestamp)
-    record(sender, threadRecipient, CarelessWhisperClassifier.classifyDelete(targetExists, applied, targetWasAlreadyDeleted, missingStealthy), receiptSent, sentTimestamp)
+    record(sender, threadRecipient, CarelessWhisperClassifier.classifyDelete(targetExists, applied, targetWasAlreadyDeleted, missingStealthy), receiptSent, sentTimestamp, envelopeId)
   }
 
   /**
@@ -84,10 +87,11 @@ object CarelessWhisperMonitor {
     applied: Boolean,
     targetSentTimestamp: Long,
     serverTimestamp: Long?,
-    sentTimestamp: Long?
+    sentTimestamp: Long?,
+    envelopeId: String? = null
   ) {
     val missingStealthy = !targetExists && missingTargetIsStealthy(sender, threadRecipient, targetSentTimestamp, serverTimestamp)
-    record(sender, threadRecipient, CarelessWhisperClassifier.classifyEdit(targetExists, applied, missingStealthy), receiptSent = false, sentTimestamp = sentTimestamp)
+    record(sender, threadRecipient, CarelessWhisperClassifier.classifyEdit(targetExists, applied, missingStealthy), receiptSent = false, sentTimestamp = sentTimestamp, envelopeId = envelopeId)
   }
 
   private fun missingTargetIsStealthy(sender: Recipient, threadRecipient: Recipient, targetSentTimestamp: Long, serverTimestamp: Long?): Boolean {
@@ -116,7 +120,7 @@ object CarelessWhisperMonitor {
     return !sender.isSelf && !sender.isReleaseNotes
   }
 
-  private fun record(sender: Recipient, threadRecipient: Recipient, kind: CarelessWhisperProbeKind, receiptSent: Boolean, sentTimestamp: Long?) {
+  private fun record(sender: Recipient, threadRecipient: Recipient, kind: CarelessWhisperProbeKind, receiptSent: Boolean, sentTimestamp: Long?, envelopeId: String?) {
     if (!shouldMonitor(sender)) {
       return
     }
@@ -124,7 +128,7 @@ object CarelessWhisperMonitor {
     val isGroup = threadRecipient.isGroup
     val alert = try {
       val threadId = SignalDatabase.threads.getThreadIdIfExistsFor(threadRecipient.id).takeIf { it > 0 }
-      detector.record(sender.id.toLong(), threadId, isGroup, kind, receiptSent, sentTimestamp)
+      detector.record(sender.id.toLong(), threadId, isGroup, kind, receiptSent, sentTimestamp, envelopeId)
     } catch (e: Exception) {
       Log.w(TAG, "Failed to record probe event", e)
       return

@@ -22,7 +22,7 @@ A screenshot of a private chat saved to the phone gallery sits outside the app. 
 
 Signal and Molly do not strip all identifiable data from images. A photo that is small enough to send without being re-encoded can still carry its original metadata, including location. A photo that is re-encoded can still carry a color profile that names the phone's maker.
 
-Petasos keeps the copy you meant to keep inside the app. The capture button sits in the conversation toolbar. Tap it and the messages on screen are saved to Notes. The overflow menu does the same thing and lets you scroll to add or remove messages before you save. The capture is stored in the encrypted database. Nothing is written to the gallery. Photos saved in the capture have the same metadata removed as photos you send.
+Petasos keeps the copy you meant to keep inside the app. The capture button sits in the conversation toolbar. Tap it and the messages on screen are saved to Notes. The overflow menu does the same thing and lets you scroll to add or remove messages before you save. Capture details are stored in the encrypted database, and copied photos are encrypted in app-private storage. Nothing is written to the gallery. Photos saved in the capture have the same metadata removed as photos you send.
 
 Open Notes and choose Chat captures to read it back: name, profile photo, message text, and the time footer from the conversation. Search stays on the phone. If you share a capture, Petasos makes a temporary PNG or JPEG for the share sheet only. That file is not saved to the gallery, and the capture itself stays in Petasos.
 

@@ -17,6 +17,7 @@ data class ChatsSettingsState(
   val localBackupsEnabled: Boolean,
   val folderCount: Int,
   val chatListIsFolders: Boolean = false,
+  val lineGroupLayoutEnabled: Boolean = false,
   val userUnregistered: Boolean,
   val clientDeprecated: Boolean,
   val isPlaintextExportEnabled: Boolean,

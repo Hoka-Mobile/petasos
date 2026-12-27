@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import android.net.Uri
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.recipients.RecipientId
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 
@@ -121,10 +122,54 @@ data class CardEnrichment(
   val attentionPreviewText: String? = null
 )
 
-/** Enrichment is refetched only when the card's last-message date or attention kind changes. */
+data class ExpandedGroupMessage(
+  val id: Long,
+  val senderId: RecipientId,
+  val senderName: String,
+  val outgoing: Boolean,
+  val isUpdate: Boolean,
+  val body: String,
+  val dateSent: Long,
+  val media: List<ExpandedGroupMedia>,
+  val quoteAuthorName: String? = null,
+  val quoteBody: String? = null,
+  val reactions: List<ExpandedGroupReaction> = emptyList()
+)
+
+data class ExpandedGroupMedia(
+  val attachmentId: AttachmentId,
+  val uri: Uri?,
+  val contentType: String?,
+  val transferState: Int,
+  val thumbnailTimeUs: Long = 0,
+  val isVideo: Boolean = false,
+  val width: Int = 0,
+  val height: Int = 0,
+  val clipStartTimeMs: Long = 0,
+  val clipEndTimeMs: Long = 0
+)
+
+data class ExpandedGroupReaction(
+  val emoji: String,
+  val authorId: RecipientId,
+  val authorName: String
+)
+
+data class ExpandedGroupMessages(
+  val threadId: Long,
+  val messages: List<ExpandedGroupMessage> = emptyList(),
+  val loading: Boolean = false,
+  val loadingOlder: Boolean = false,
+  val loadingMediaAttachmentIds: Set<AttachmentId> = emptySet(),
+  val hasMore: Boolean = true,
+  val error: Boolean = false
+)
+
+/** Enrichment is refetched when the latest message, attention kind, or requested media changes. */
 data class EnrichKey(
   val date: Long,
-  val attention: GroupAttentionKind
+  val attention: GroupAttentionKind,
+  val includeCoverMedia: Boolean = true
 )
 
 /** What the grid reports as on screen right now. */
@@ -160,6 +205,8 @@ data class GroupsVisualBrowseState(
   val unreadOnly: Boolean = false,
   val groupCards: List<GroupBrowseCard> = emptyList(),
   val directItems: List<DirectBrowseItem> = emptyList(),
+  val lineGroupLayoutEnabled: Boolean = true,
+  val expandedGroupMessages: ExpandedGroupMessages? = null,
   val loading: Boolean = false,
   val groupsEndReached: Boolean = false,
   val directEndReached: Boolean = false

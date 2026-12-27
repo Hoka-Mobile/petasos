@@ -9,24 +9,37 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.reactivex.rxjava3.disposables.Disposable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.rx3.asFlow
 import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord.FolderType
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFoldersRepository
 import org.thoughtcrime.securesms.database.RxDatabaseObserver
+import org.thoughtcrime.securesms.database.AttachmentTable
+import org.signal.core.models.database.AttachmentId
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
 
 class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   application: Application,
@@ -41,15 +54,20 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
 
     /** Batch window for enrichment results so a burst of covers is one state emission. */
     private const val ENRICHMENT_FLUSH_MS = 48L
+
+    /** Bound concurrent database/media lookups when many group cards become visible together. */
+    private const val MAX_CONCURRENT_ENRICHMENTS = 2
   }
 
   private val loader = GroupsVisualBrowseLoader(source)
   private val coverCache = GroupsVisualCoverCache()
+  private val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENTS)
 
   private val _state = MutableStateFlow(
     GroupsVisualBrowseState(
       tab = GroupsVisualBrowseRepository.selectedTab(),
-      style = GroupsVisualBrowseRepository.selectedStyle()
+      style = GroupsVisualBrowseRepository.selectedStyle(),
+      lineGroupLayoutEnabled = GroupsVisualBrowseRepository.isLineGroupLayoutEnabled()
     )
   )
   val state: StateFlow<GroupsVisualBrowseState> = _state.asStateFlow()
@@ -74,6 +92,7 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
   private var folderObserver: Disposable? = null
 
   private val enrichJobs = HashMap<Long, Pair<EnrichKey, Job>>()
+  private val groupMediaDownloadJobs = HashMap<AttachmentId, Job>()
   private val pendingEnrichment = HashMap<Long, CardEnrichment>()
   private var flushJob: Job? = null
 
@@ -155,7 +174,9 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
       launchReady.await()
       if (!isVisibleGeneration(generation)) return@launch
       val style = withContext(SignalDispatchers.IO) { GroupsVisualBrowseRepository.selectedStyle() }
+      val lineGroupLayoutEnabled = withContext(SignalDispatchers.IO) { GroupsVisualBrowseRepository.isLineGroupLayoutEnabled() }
       if (!isVisibleGeneration(generation)) return@launch
+      _state.update { it.copy(lineGroupLayoutEnabled = lineGroupLayoutEnabled) }
       if (_state.value.style != style) {
         val loaded = withContext(SignalDispatchers.IO) { loadFolderBundle() }
         if (!isVisibleGeneration(generation)) return@launch
@@ -196,8 +217,144 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
     }
   }
 
+  fun expandGroup(threadId: Long) {
+    cancelGroupMediaDownloadObservers()
+    _state.update { it.copy(expandedGroupMessages = ExpandedGroupMessages(threadId = threadId, loading = true)) }
+    viewModelScope.launch {
+      try {
+        val messages = withContext(SignalDispatchers.IO) { GroupsVisualBrowseRepository.loadGroupMessages(threadId, 0) }
+        if (_state.value.expandedGroupMessages?.threadId == threadId) {
+          _state.update {
+            it.copy(
+              expandedGroupMessages = ExpandedGroupMessages(
+                threadId = threadId,
+                messages = messages,
+                hasMore = messages.size == GroupsVisualBrowseRepository.GROUP_MESSAGE_PAGE_SIZE
+              )
+            )
+          }
+        }
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to load group conversation preview", e)
+        _state.update { state ->
+          state.copy(expandedGroupMessages = state.expandedGroupMessages?.takeIf { it.threadId == threadId }?.copy(loading = false, error = true))
+        }
+      }
+    }
+  }
+
+  fun collapseGroup() {
+    cancelGroupMediaDownloadObservers()
+    _state.update { it.copy(expandedGroupMessages = null) }
+  }
+
+  fun downloadGroupMedia(threadId: Long, messageId: Long, attachmentId: AttachmentId) {
+    val expanded = _state.value.expandedGroupMessages ?: return
+    if (expanded.threadId != threadId || attachmentId in expanded.loadingMediaAttachmentIds) return
+
+    _state.update { state ->
+      val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+      state.copy(
+        expandedGroupMessages = current.copy(
+          loadingMediaAttachmentIds = current.loadingMediaAttachmentIds + attachmentId
+        )
+      )
+    }
+
+    groupMediaDownloadJobs[attachmentId] = viewModelScope.launch {
+      try {
+        withContext(SignalDispatchers.IO) {
+          GroupsVisualBrowseRepository.requestGroupMediaDownload(attachmentId)
+        }
+        val refreshedMessage = withTimeout(2.minutes) {
+          merge(
+            RxDatabaseObserver.conversation(threadId).toObservable().asFlow(),
+            flow {
+              while (true) {
+                delay(2_000)
+                emit(Unit)
+              }
+            }
+          )
+            .map {
+              withContext(SignalDispatchers.IO) {
+                GroupsVisualBrowseRepository.loadGroupMessage(threadId, messageId)
+              }
+            }
+            .first { message ->
+              message?.media?.any {
+                it.attachmentId == attachmentId &&
+                  (it.transferState == AttachmentTable.TRANSFER_PROGRESS_DONE ||
+                    it.transferState == AttachmentTable.TRANSFER_PROGRESS_FAILED ||
+                    it.transferState == AttachmentTable.TRANSFER_PROGRESS_PERMANENT_FAILURE)
+              } == true
+            } ?: error("Preview message disappeared while downloading its media")
+        }
+        _state.update { state ->
+          val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+          state.copy(
+            expandedGroupMessages = current.copy(
+              messages = current.messages.map { if (it.id == messageId) refreshedMessage else it },
+              loadingMediaAttachmentIds = current.loadingMediaAttachmentIds - attachmentId
+            )
+          )
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to download group preview media", e)
+      } finally {
+        if (groupMediaDownloadJobs[attachmentId] === currentCoroutineContext()[Job]) {
+          groupMediaDownloadJobs.remove(attachmentId)
+        }
+        _state.update { state ->
+          val current = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+          state.copy(
+            expandedGroupMessages = current.copy(
+              loadingMediaAttachmentIds = current.loadingMediaAttachmentIds - attachmentId
+            )
+          )
+        }
+      }
+    }
+  }
+
+  fun loadOlderGroupMessages(threadId: Long) {
+    val current = _state.value.expandedGroupMessages ?: return
+    if (current.threadId != threadId || current.loading || current.loadingOlder || !current.hasMore) return
+    _state.update { it.copy(expandedGroupMessages = current.copy(loadingOlder = true, error = false)) }
+    viewModelScope.launch {
+      try {
+        val page = withContext(SignalDispatchers.IO) {
+          GroupsVisualBrowseRepository.loadGroupMessages(threadId, current.messages.size)
+        }
+
+        _state.update { state ->
+          val expanded = state.expandedGroupMessages?.takeIf { it.threadId == threadId } ?: return@update state
+          state.copy(
+            expandedGroupMessages = expanded.copy(
+              messages = expanded.messages + page,
+              loadingOlder = false,
+              hasMore = page.size == GroupsVisualBrowseRepository.GROUP_MESSAGE_PAGE_SIZE
+            )
+          )
+        }
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to load older group messages", e)
+        _state.update { state ->
+          state.copy(expandedGroupMessages = state.expandedGroupMessages?.takeIf { it.threadId == threadId }?.copy(loadingOlder = false, error = true))
+        }
+      }
+    }
+  }
+
+  private fun cancelGroupMediaDownloadObservers() {
+    groupMediaDownloadJobs.values.forEach { it.cancel() }
+    groupMediaDownloadJobs.clear()
+  }
+
   /**
-   * The grid reports exactly what is on screen. Starts enrichment for visible cards whose key has no
+   * The Groups surface reports exactly what is on screen. Starts enrichment for visible cards whose key has no
    * cached result, and cancels in-flight work for cards that scrolled off.
    */
   fun onVisibleCards(visible: List<VisibleCard>) {
@@ -224,8 +381,14 @@ class GroupsVisualBrowseViewModel @JvmOverloads constructor(
       enrichJobs[card.threadId]?.second?.cancel()
       val job = viewModelScope.launch {
         try {
-          val result = withContext(SignalDispatchers.IO) {
-            GroupsVisualBrowseRepository.enrich(card.threadId, card.key.attention)
+          val result = enrichmentSemaphore.withPermit {
+            withContext(SignalDispatchers.IO) {
+              GroupsVisualBrowseRepository.enrich(
+                card.threadId,
+                card.key.attention,
+                includeCoverMedia = card.key.includeCoverMedia
+              )
+            }
           }
           coverCache.complete(card.threadId, card.key, result)
           queueEnrichment(card.threadId, result)

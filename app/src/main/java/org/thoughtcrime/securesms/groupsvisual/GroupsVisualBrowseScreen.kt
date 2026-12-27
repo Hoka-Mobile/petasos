@@ -6,6 +6,7 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -31,10 +32,18 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,10 +51,13 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,10 +99,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.BorderStroke
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.ui.compose.SignalIcons
+import org.signal.core.ui.compose.theme.NameColors
+import org.signal.core.ui.R as CoreUiR
 import org.signal.glide.compose.GlideImage
 import org.signal.glide.compose.GlideImageScaleType
 import org.signal.glide.decryptableuri.DecryptableUri
@@ -103,11 +124,17 @@ import org.thoughtcrime.securesms.database.ThreadTable
 import org.thoughtcrime.securesms.quicksends.QuickListMembersActivity
 import org.thoughtcrime.securesms.quicksends.QuickSendListsScreen
 import org.thoughtcrime.securesms.avatar.AvatarImage
+import org.thoughtcrime.securesms.chatcapture.ChatCaptureRules
+import org.thoughtcrime.securesms.chatcapture.MessageQuotePreview
+import org.thoughtcrime.securesms.chatcapture.MessageReactions
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderContextMenu
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
 import org.thoughtcrime.securesms.conversationlist.ChatFolderAdapter
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.PetasosMotion
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.signal.video.VideoPlayer
+import org.thoughtcrime.securesms.database.AttachmentTable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import java.util.Locale
@@ -126,6 +153,7 @@ private const val LOAD_MORE_THRESHOLD = 12
 
 object GroupsVisualBrowseTestTags {
   const val TAB_GROUPS = "inbox-tab-groups"
+  const val EXPANDED_MESSAGES = "expanded-group-messages"
   const val TAB_DIRECT = "inbox-tab-direct"
   const val TAB_QUICK = "inbox-tab-quick"
   const val GRID = "groups-visual-grid"
@@ -222,6 +250,7 @@ fun GroupsVisualBrowseChrome(
                     )
                   }
                 }
+
               )
             }
         )
@@ -297,6 +326,10 @@ fun GroupsVisualBrowseGrid(
   onLoadMore: () -> Unit,
   onOpenGroup: (GroupBrowseCard) -> Unit,
   onThreadLongPress: (Long, View) -> Unit,
+  onExpandGroup: (Long) -> Unit,
+  onCollapseGroup: () -> Unit,
+  onLoadOlderGroupMessages: (Long) -> Unit,
+  onDownloadGroupMedia: (Long, Long, AttachmentId) -> Unit,
   onPullUnread: () -> Unit,
   onClearUnread: () -> Unit,
   modifier: Modifier = Modifier
@@ -304,12 +337,41 @@ fun GroupsVisualBrowseGrid(
   var refreshing by remember { mutableStateOf(false) }
   val pullState = rememberPullToRefreshState()
   val gridState = rememberLazyGridState()
+  val lineListState = rememberLazyListState()
   val endReached = rememberUpdatedState(state.groupsEndReached)
   val haptics = LocalHapticFeedback.current
 
+  LaunchedEffect(state.expandedGroupMessages?.threadId, state.expandedGroupMessages?.loading, state.lineGroupLayoutEnabled) {
+    val expandedMessages = state.expandedGroupMessages ?: return@LaunchedEffect
+    val expandedThreadId = expandedMessages.threadId
+    if (!state.lineGroupLayoutEnabled || expandedMessages.loading) return@LaunchedEffect
+
+    var previousItemHeight: Int? = null
+    var stableFrames = 0
+    var frameCount = 0
+    while (frameCount < 60 && stableFrames < 5) {
+      withFrameNanos { }
+      val item = lineListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == expandedThreadId } ?: return@LaunchedEffect
+      if (item.size == previousItemHeight) {
+        stableFrames += 1
+      } else {
+        stableFrames = 0
+        previousItemHeight = item.size
+      }
+      frameCount += 1
+    }
+
+    val layoutInfo = lineListState.layoutInfo
+    val expandedItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == expandedThreadId } ?: return@LaunchedEffect
+    val overflow = expandedItem.offset + expandedItem.size - layoutInfo.viewportEndOffset
+    if (overflow > 0) {
+      lineListState.animateScrollBy(overflow.toFloat())
+    }
+  }
+
   // Enrich only what is laid out on screen (visibleItemsInfo excludes prefetched items); re-requests when a
-  // visible card's date or attention changes, and lets the ViewModel cancel tiles that scrolled off.
-  // Leaving the grid (tab switch) cancels any in-flight enrichment. Wait for scroll idle so flings
+  // visible card's date, attention, or layout changes, and lets the ViewModel cancel cards that scrolled off.
+  // Leaving the Groups surface (tab switch) cancels any in-flight enrichment. Wait for scroll idle so flings
   // do not start cover I/O for tiles that are only briefly on screen.
   DisposableEffect(Unit) {
     onDispose { onVisibleCards(emptyList()) }
@@ -317,13 +379,30 @@ fun GroupsVisualBrowseGrid(
 
   val cardsById = remember(state.groupCards) { state.groupCards.associateBy { it.threadId } }
 
-  LaunchedEffect(gridState, cardsById) {
+  LaunchedEffect(gridState, lineListState, cardsById, state.lineGroupLayoutEnabled) {
     snapshotFlow {
-      if (gridState.isScrollInProgress) {
+      val isScrolling = if (state.lineGroupLayoutEnabled) lineListState.isScrollInProgress else gridState.isScrollInProgress
+      if (isScrolling) {
         null
       } else {
-        gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-          (info.key as? Long)?.let { cardsById[it] }?.let { VisibleCard(it.threadId, it.enrichKey) }
+        if (state.lineGroupLayoutEnabled) {
+          lineListState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (info.key as? Long)?.let { cardsById[it] }?.let {
+              VisibleCard(
+                it.threadId,
+                it.enrichKey.copy(includeCoverMedia = false)
+              )
+            }
+          }
+        } else {
+          gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (info.key as? Long)?.let { cardsById[it] }?.let {
+              VisibleCard(
+                it.threadId,
+                it.enrichKey.copy(includeCoverMedia = true)
+              )
+            }
+          }
         }
       }
     }
@@ -332,11 +411,16 @@ fun GroupsVisualBrowseGrid(
       .collect { onVisibleCards(it!!) }
   }
 
-  LaunchedEffect(gridState) {
+  LaunchedEffect(gridState, lineListState, state.lineGroupLayoutEnabled) {
     snapshotFlow {
-      val info = gridState.layoutInfo
-      val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-      !endReached.value && info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+      val (itemCount, lastIndex) = if (state.lineGroupLayoutEnabled) {
+        val layout = lineListState.layoutInfo
+        layout.totalItemsCount to (layout.visibleItemsInfo.lastOrNull()?.index ?: -1)
+      } else {
+        val layout = gridState.layoutInfo
+        layout.totalItemsCount to (layout.visibleItemsInfo.lastOrNull()?.index ?: -1)
+      }
+      !endReached.value && itemCount > 0 && lastIndex >= itemCount - LOAD_MORE_THRESHOLD
     }
       .distinctUntilChanged()
       .filter { it }
@@ -410,33 +494,599 @@ fun GroupsVisualBrowseGrid(
         modifier = Modifier.align(Alignment.TopCenter)
       )
 
-      LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+      if (state.lineGroupLayoutEnabled) {
+        LazyColumn(
+          state = lineListState,
+          contentPadding = PaddingValues(12.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+            .testTag(GroupsVisualBrowseTestTags.GRID)
+        ) {
+          items(items = state.groupCards, key = { it.threadId }, contentType = { "group-line" }) { card ->
+            val expandedMessages = state.expandedGroupMessages?.takeIf { it.threadId == card.threadId }
+            GroupLineCard(
+              card = card,
+              enrichment = enrichment[card.threadId],
+              expandedMessages = expandedMessages,
+              onOpen = { onOpenGroup(card) },
+              onToggle = { if (expandedMessages != null) onCollapseGroup() else onExpandGroup(card.threadId) },
+              onLongClick = { onThreadLongPress(card.threadId, it) },
+              onLoadOlder = { onLoadOlderGroupMessages(card.threadId) },
+              onDownloadMedia = { messageId, attachmentId ->
+                onDownloadGroupMedia(card.threadId, messageId, attachmentId)
+              },
+              onRetry = { onExpandGroup(card.threadId) }
+            )
+          }
+        }
+      } else {
+        LazyVerticalGrid(
+          state = gridState,
+          columns = GridCells.Fixed(2),
+          contentPadding = PaddingValues(16.dp),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+          modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
+            .testTag(GroupsVisualBrowseTestTags.GRID)
+        ) {
+          items(
+            items = state.groupCards,
+            key = { it.threadId },
+            contentType = { if (it.attention != GroupAttentionKind.NONE) "attention" else "cover" }
+          ) { card ->
+            GroupCoverCard(
+              card = card,
+              enrichment = enrichment[card.threadId],
+              onClick = { onOpenGroup(card) },
+              onLongClick = { onThreadLongPress(card.threadId, it) }
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GroupLineCard(
+  card: GroupBrowseCard,
+  enrichment: CardEnrichment?,
+  expandedMessages: ExpandedGroupMessages?,
+  onOpen: () -> Unit,
+  onToggle: () -> Unit,
+  onLongClick: (View) -> Unit,
+  onLoadOlder: () -> Unit,
+  onDownloadMedia: (Long, AttachmentId) -> Unit,
+  onRetry: () -> Unit
+) {
+  val anchor = LocalView.current
+  val chevronRotation by animateFloatAsState(
+    targetValue = if (expandedMessages != null) 90f else 0f,
+    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    label = "group-preview-chevron"
+  )
+  val previewTexts = buildList {
+    enrichment?.extraSnippets?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+    card.snippet.takeIf { it.isNotBlank() }?.let { add(it) }
+  }.takeLast(2)
+  val attention = card.attention != GroupAttentionKind.NONE
+
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = if (attention) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    modifier = Modifier
+      .fillMaxWidth()
+      .alpha(if (card.isUnread) 1f else READ_ALPHA)
+      .combinedClickable(
+        onClick = onOpen,
+        onLongClick = { onLongClick(anchor) }
+      )
+  ) {
+    Column(modifier = Modifier.animateContentSize()) {
+      Row(
         modifier = Modifier
-          .fillMaxSize()
-          .graphicsLayer { translationY = pullFeedback.contentOffsetPx }
-          .testTag(GroupsVisualBrowseTestTags.GRID)
+          .fillMaxWidth()
+          .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
       ) {
-        items(
-          items = state.groupCards,
-          key = { it.threadId },
-          contentType = { if (it.attention != GroupAttentionKind.NONE) "attention" else "cover" }
-        ) { card ->
-          GroupCoverCard(
-            card = card,
-            enrichment = enrichment[card.threadId],
-            onClick = { onOpenGroup(card) },
-            onLongClick = { onThreadLongPress(card.threadId, it) }
+        AvatarImage(
+          recipientId = card.recipientId,
+          modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+        )
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .padding(horizontal = 10.dp)
+        ) {
+          Text(
+            text = card.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+          )
+          if (previewTexts.isEmpty()) {
+            Text(
+              text = stringResource(R.string.GroupsVisualBrowse__no_message_preview),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          } else {
+            previewTexts.forEach { preview ->
+              Text(
+                text = preview,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
+          }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+          if (card.pinRank != null) PinMark()
+          if (card.unreadCount > 0) UnreadBadge(card.unreadCount, card.muted)
+          IconButton(onClick = onToggle, modifier = Modifier.size(40.dp)) {
+            Icon(
+              imageVector = SignalIcons.ChevronRight.imageVector,
+              contentDescription = stringResource(
+                if (expandedMessages != null) R.string.GroupsVisualBrowse__collapse else R.string.GroupsVisualBrowse__expand
+              ),
+              modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
+            )
+          }
+        }
+      }
+
+      if (expandedMessages != null) {
+        androidx.compose.material3.HorizontalDivider()
+        when {
+          expandedMessages.loading -> Text(
+            text = stringResource(R.string.GroupsVisualBrowse__loading_messages),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
+          )
+          expandedMessages.error && expandedMessages.messages.isEmpty() -> TextButton(
+            onClick = onRetry,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+          ) {
+            Text(stringResource(R.string.GroupsVisualBrowse__retry_loading_messages))
+          }
+          else -> ExpandedGroupMessageList(
+            messages = expandedMessages,
+            onLoadOlder = onLoadOlder,
+            onDownloadMedia = onDownloadMedia
           )
         }
       }
     }
   }
 }
+
+@Composable
+private fun ExpandedGroupMessageList(
+  messages: ExpandedGroupMessages,
+  onLoadOlder: () -> Unit,
+  onDownloadMedia: (Long, AttachmentId) -> Unit
+) {
+  val listState = rememberLazyListState()
+  val consumeBoundaryScroll = remember {
+    object : NestedScrollConnection {
+      override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        return Offset(x = 0f, y = available.y)
+      }
+    }
+  }
+  var activeVideoAttachmentId by remember(messages.threadId) { mutableStateOf<AttachmentId?>(null) }
+  LaunchedEffect(listState, messages.messages.size, messages.hasMore, messages.loadingOlder) {
+    snapshotFlow {
+      val layout = listState.layoutInfo
+      val lastVisible = layout.visibleItemsInfo.maxOfOrNull { it.index } ?: -1
+      messages.hasMore && !messages.loadingOlder && layout.totalItemsCount > 0 && lastVisible >= layout.totalItemsCount - 6
+    }
+      .distinctUntilChanged()
+      .filter { it }
+      .collect { onLoadOlder() }
+  }
+
+  Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+    if (messages.loadingOlder) {
+      Text(
+        text = stringResource(R.string.GroupsVisualBrowse__loading_messages),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.CenterHorizontally)
+      )
+    } else if (messages.error) {
+      TextButton(onClick = onLoadOlder, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text(stringResource(R.string.GroupsVisualBrowse__retry_loading_messages))
+      }
+    }
+    LazyColumn(
+      state = listState,
+      reverseLayout = true,
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(max = 480.dp)
+        .nestedScroll(consumeBoundaryScroll)
+        .testTag(GroupsVisualBrowseTestTags.EXPANDED_MESSAGES)
+    ) {
+      itemsIndexed(
+        items = messages.messages,
+        key = { _, message -> message.id },
+        contentType = { _, message -> if (message.media.isEmpty()) "text-message" else "media-message" }
+      ) { index, message ->
+        val older = messages.messages.getOrNull(index + 1)
+        val newer = messages.messages.getOrNull(index - 1)
+        val startsCluster = ChatCaptureRules.clusterStarts(
+          currentTimestamp = message.dateSent,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          olderTimestamp = older?.dateSent,
+          olderSender = older?.senderId?.toLong(),
+          olderIsUpdate = older?.isUpdate == true
+        )
+        val endsCluster = ChatCaptureRules.clusterEnds(
+          currentTimestamp = message.dateSent,
+          currentSender = message.senderId.toLong(),
+          currentIsUpdate = message.isUpdate,
+          hasReactions = message.reactions.isNotEmpty(),
+          newerTimestamp = newer?.dateSent,
+          newerSender = newer?.senderId?.toLong(),
+          newerIsUpdate = newer?.isUpdate == true
+        )
+        ExpandedGroupMessageRow(
+          message = message,
+          startsCluster = startsCluster,
+          endsCluster = endsCluster,
+          senderNameColor = expandedMessageNameColor(message.senderId, messages.messages),
+          loadingMediaAttachmentIds = messages.loadingMediaAttachmentIds,
+          activeVideoAttachmentId = activeVideoAttachmentId,
+          onPlayVideo = { attachmentId -> activeVideoAttachmentId = attachmentId },
+          onStopVideo = { attachmentId ->
+            if (activeVideoAttachmentId == attachmentId) activeVideoAttachmentId = null
+          },
+          onDownloadMedia = { attachmentId -> onDownloadMedia(message.id, attachmentId) }
+        )
+      }
+    }
+    if (!messages.hasMore && messages.messages.isNotEmpty()) {
+      Text(
+        text = stringResource(R.string.GroupsVisualBrowse__beginning_of_conversation),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(4.dp)
+      )
+    }
+  }
+}
+
+@Composable
+private fun expandedMessageNameColor(senderId: RecipientId, messagesNewestFirst: List<ExpandedGroupMessage>): Color {
+  val senderKeys = ChatCaptureRules.incomingSenderKeys(
+    messagesNewestFirst.asReversed().map { it.senderId.toLong() to it.outgoing }
+  )
+  val index = ChatCaptureRules.nameColorIndex(senderId.toLong(), senderKeys)
+  return NameColors.all[index % NameColors.all.size].resolve()
+}
+
+@Composable
+private fun ExpandedGroupMessageRow(
+  message: ExpandedGroupMessage,
+  startsCluster: Boolean,
+  endsCluster: Boolean,
+  senderNameColor: Color,
+  loadingMediaAttachmentIds: Set<AttachmentId>,
+  activeVideoAttachmentId: AttachmentId?,
+  onPlayVideo: (AttachmentId) -> Unit,
+  onStopVideo: (AttachmentId) -> Unit,
+  onDownloadMedia: (AttachmentId) -> Unit
+) {
+  val corners = ChatCaptureRules.bubbleCorners(message.outgoing, startsCluster, endsCluster)
+  val dateText = ChatCaptureRules.formatTime12(message.dateSent)
+  if (message.isUpdate) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 5.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      if (message.body.isNotBlank()) {
+        Text(
+          text = message.body,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+      }
+    }
+    return
+  }
+
+  BoxWithConstraints(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = corners.topSpacing.dp, bottom = corners.bottomSpacing.dp)
+  ) {
+    val maxBubbleWidth = (maxWidth - 68.dp).coerceAtLeast(160.dp)
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
+      verticalAlignment = Alignment.Bottom
+    ) {
+      if (!message.outgoing) {
+        Box(
+          modifier = Modifier.width(32.dp),
+          contentAlignment = Alignment.BottomStart
+        ) {
+          if (endsCluster) {
+            AvatarImage(
+              recipientId = message.senderId,
+              modifier = Modifier
+                .padding(bottom = 2.dp)
+                .size(26.dp)
+                .clip(CircleShape)
+            )
+          }
+        }
+      }
+      Column(
+        modifier = Modifier
+          .widthIn(max = if (message.media.isNotEmpty()) minOf(280.dp, maxBubbleWidth) else maxBubbleWidth)
+          .clip(
+            RoundedCornerShape(
+              topStart = corners.topStart.dp,
+              topEnd = corners.topEnd.dp,
+              bottomEnd = corners.bottomEnd.dp,
+              bottomStart = corners.bottomStart.dp
+            )
+          )
+          .background(
+            if (message.outgoing) MaterialTheme.colorScheme.surfaceContainerHighest
+            else MaterialTheme.colorScheme.surfaceContainerHigh
+          )
+          .padding(if (message.media.isEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp))
+      ) {
+        if (!message.outgoing && startsCluster) {
+          Text(
+            text = message.senderName,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = senderNameColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
+          )
+        }
+        if (!message.quoteBody.isNullOrBlank()) {
+          MessageQuotePreview(message.quoteAuthorName.orEmpty(), message.quoteBody)
+        }
+        message.media.forEachIndexed { index, media ->
+          ExpandedGroupImage(
+            media = media,
+            corners = corners,
+            imageIsLastContent = index == message.media.lastIndex && message.body.isBlank(),
+            isLoading = media.attachmentId in loadingMediaAttachmentIds,
+            isVideoActive = media.attachmentId == activeVideoAttachmentId,
+            onPlayVideo = { onPlayVideo(media.attachmentId) },
+            onStopVideo = { onStopVideo(media.attachmentId) },
+            onDownload = { onDownloadMedia(media.attachmentId) }
+          )
+        }
+        if (message.body.isNotBlank()) {
+          Row(
+            modifier = Modifier
+              .then(
+                if (message.media.isNotEmpty()) Modifier.fillMaxWidth()
+                else Modifier.width(IntrinsicSize.Max)
+              )
+              .padding(if (message.media.isNotEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp)),
+            verticalAlignment = Alignment.Bottom
+          ) {
+            Text(
+              text = message.body,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.weight(1f, fill = false)
+            )
+            Text(
+              text = dateText,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(start = 8.dp)
+            )
+          }
+        } else {
+          Text(
+            text = dateText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+              .align(Alignment.End)
+              .padding(horizontal = 8.dp, vertical = 4.dp)
+          )
+        }
+      }
+      Spacer(modifier = Modifier.width(32.dp))
+    }
+  }
+  if (message.reactions.isNotEmpty()) {
+    MessageReactions(message.reactions.map { it.emoji to it.authorName })
+  }
+}
+
+@Composable
+private fun ExpandedGroupImage(
+  media: ExpandedGroupMedia,
+  corners: ChatCaptureRules.BubbleCorners,
+  imageIsLastContent: Boolean,
+  isLoading: Boolean,
+  isVideoActive: Boolean,
+  onPlayVideo: () -> Unit,
+  onStopVideo: () -> Unit,
+  onDownload: () -> Unit
+) {
+  val imageShape = RoundedCornerShape(
+    topStart = corners.topStart.dp,
+    topEnd = corners.topEnd.dp,
+    bottomEnd = if (imageIsLastContent) corners.bottomEnd.dp else 0.dp,
+    bottomStart = if (imageIsLastContent) corners.bottomStart.dp else 0.dp
+  )
+  BoxWithConstraints(
+    modifier = Modifier
+      .widthIn(max = 280.dp)
+      .heightIn(max = 360.dp)
+      .clip(imageShape)
+  ) {
+    val mediaIsReady = media.uri != null &&
+      (!media.isVideo || media.transferState == AttachmentTable.TRANSFER_PROGRESS_DONE)
+    if (mediaIsReady) {
+      if (media.isVideo) {
+        ExpandedGroupVideo(
+          media = media,
+          isActive = isVideoActive,
+          onPlay = onPlayVideo,
+          onStop = onStopVideo,
+          maxWidth = maxWidth.coerceAtMost(280.dp),
+          maxHeight = maxHeight.coerceAtMost(360.dp)
+        )
+      } else {
+        GlideImage(
+          model = DecryptableUri(
+            uri = media.uri,
+            thumbnailTimeUs = media.thumbnailTimeUs,
+            contentType = media.contentType
+          ),
+          imageSize = DpSize(width = maxWidth.coerceAtMost(280.dp), height = maxHeight.coerceAtMost(360.dp)),
+          scaleType = GlideImageScaleType.FIT_CENTER,
+          modifier = Modifier.fillMaxSize()
+        )
+      }
+    } else {
+      val isDownloading = isLoading ||
+        media.transferState == AttachmentTable.TRANSFER_PROGRESS_STARTED ||
+        media.transferState == AttachmentTable.TRANSFER_RESTORE_IN_PROGRESS
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .aspectRatio(4f / 5f)
+          .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+          .clickable(enabled = !isLoading) { onDownload() },
+        contentAlignment = Alignment.Center
+      ) {
+        if (isDownloading) {
+          CircularProgressIndicator()
+        } else {
+          Icon(
+            painter = painterResource(R.drawable.symbol_arrow_down_tint_24),
+            contentDescription = stringResource(R.string.GroupsVisualBrowse__download_preview_media),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(36.dp)
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ExpandedGroupVideo(
+  media: ExpandedGroupMedia,
+  isActive: Boolean,
+  onPlay: () -> Unit,
+  onStop: () -> Unit,
+  maxWidth: Dp,
+  maxHeight: Dp
+) {
+  val aspectRatio = if (media.width > 0 && media.height > 0) {
+    media.width.toFloat() / media.height
+  } else {
+    16f / 9f
+  }
+  val frameWidth = minOf(maxWidth, maxHeight * aspectRatio)
+  val frameHeight = minOf(maxHeight, maxWidth / aspectRatio)
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val isActiveState = rememberUpdatedState(isActive)
+  val onStopState = rememberUpdatedState(onStop)
+
+  DisposableEffect(media.attachmentId) {
+    onDispose {
+      if (isActiveState.value) onStopState.value()
+    }
+  }
+
+  Box(modifier = Modifier.size(frameWidth, frameHeight), contentAlignment = Alignment.Center) {
+    if (isActive) {
+      var videoPlayer by remember(media.attachmentId) { mutableStateOf<VideoPlayer?>(null) }
+      DisposableEffect(lifecycleOwner, videoPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+          if (event == Lifecycle.Event.ON_PAUSE) videoPlayer?.pause()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+      }
+      AndroidView(
+        factory = { context ->
+          VideoPlayer(context).apply {
+            setExoPlayerPool(AppDependencies.exoPlayerPool)
+            setKeepContentOnPlayerReset(true)
+            if (media.clipEndTimeMs > media.clipStartTimeMs) {
+              setVideoSource(
+                media.uri!!,
+                true,
+                GROUP_PREVIEW_VIDEO_PLAYER_TAG,
+                media.clipStartTimeMs,
+                media.clipEndTimeMs
+              )
+            } else {
+              setVideoSource(media.uri!!, true, GROUP_PREVIEW_VIDEO_PLAYER_TAG)
+            }
+            videoPlayer = this
+          }
+        },
+        onRelease = { player ->
+          if (videoPlayer === player) videoPlayer = null
+          player.cleanup()
+        },
+        modifier = Modifier.fillMaxSize()
+      )
+    } else {
+      GlideImage(
+        model = DecryptableUri(
+          uri = media.uri!!,
+          thumbnailTimeUs = media.thumbnailTimeUs,
+          contentType = media.contentType
+        ),
+        imageSize = DpSize(frameWidth, frameHeight),
+        scaleType = GlideImageScaleType.FIT_CENTER,
+        modifier = Modifier.fillMaxSize()
+      )
+      Box(
+        modifier = Modifier
+          .size(56.dp)
+          .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+          .clickable(onClick = onPlay),
+        contentAlignment = Alignment.Center
+      ) {
+        Icon(
+          painter = painterResource(CoreUiR.drawable.symbol_play_fill_24),
+          contentDescription = stringResource(R.string.GroupsVisualBrowse__play_video),
+          tint = Color.White,
+          modifier = Modifier.size(32.dp)
+        )
+      }
+    }
+  }
+}
+
+private const val GROUP_PREVIEW_VIDEO_PLAYER_TAG = "GroupPreview"
 
 @Composable
 fun DirectMessagesList(
@@ -1004,62 +1654,148 @@ private fun QuickListsTab() {
     return
   }
 
-  if (rows.isEmpty()) {
-    Column(
-      modifier = Modifier.fillMaxSize().padding(24.dp),
-      verticalArrangement = Arrangement.Center,
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      Text(
-        text = stringResource(R.string.QuickSend__lists_empty),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyLarge
-      )
-      TextButton(onClick = { showManager = true }) {
-        Text(stringResource(R.string.QuickSend__new_list))
-      }
-    }
-    return
-  }
-
   Column(modifier = Modifier.fillMaxSize()) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-      horizontalArrangement = Arrangement.End
+    Surface(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+      shape = RoundedCornerShape(24.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-      TextButton(onClick = { showManager = true }) {
-        Text(stringResource(R.string.QuickSend__new_list))
+      Column(modifier = Modifier.padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Box(
+            modifier = Modifier
+              .size(56.dp)
+              .clip(CircleShape)
+              .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = SignalIcons.Send.imageVector,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              modifier = Modifier.size(28.dp)
+            )
+          }
+          Spacer(modifier = Modifier.width(14.dp))
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = stringResource(R.string.QuickSend__quick_lists),
+              style = MaterialTheme.typography.titleLarge,
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+              text = stringResource(R.string.QuickSend__quick_lists_description),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+        }
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          QuickListStepIcon(SignalIcons.Group)
+          QuickListStepIcon(SignalIcons.Person)
+          Icon(
+            imageVector = SignalIcons.ArrowEnd.imageVector,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+          )
+          QuickListStepIcon(SignalIcons.Send)
+          Spacer(modifier = Modifier.weight(1f))
+          TextButton(onClick = { showManager = true }) {
+            Icon(
+              imageVector = SignalIcons.Plus.imageVector,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp)
+            )
+            Text(
+              text = stringResource(R.string.QuickSend__new_list),
+              modifier = Modifier.padding(start = 4.dp)
+            )
+          }
+        }
       }
     }
-    LazyColumn(
-      contentPadding = PaddingValues(vertical = 8.dp),
-      modifier = Modifier.weight(1f)
-    ) {
-      items(rows, key = { it.listId }) { row ->
-        QuickListRow(
-          row = row,
-          relativeTime = if (row.date > 0L) {
-            DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
-          } else {
-            ""
-          },
-          onOpen = {
-            val host = activity as? Activity ?: return@QuickListRow
-            PetasosMotion.haptic(host.window.decorView)
-            MainNavigator.get(host).goToConversation(
-              row.recipientId,
-              row.threadId,
-              ThreadTable.DistributionTypes.DEFAULT,
-              -1
-            )
-          },
-          onPhoto = {
-            context.startActivity(QuickListMembersActivity.intent(context, row.listId))
-          },
-          onEdit = { editListId = row.listId }
+
+    if (rows.isEmpty()) {
+      Column(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .padding(horizontal = 28.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+      ) {
+        Icon(
+          imageVector = SignalIcons.Group.imageVector,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(44.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+          text = stringResource(R.string.QuickSend__lists_empty),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
       }
+    } else {
+      LazyColumn(
+        contentPadding = PaddingValues(bottom = 16.dp),
+        modifier = Modifier.weight(1f)
+      ) {
+        items(rows, key = { it.listId }) { row ->
+          QuickListRow(
+            row = row,
+            relativeTime = if (row.date > 0L) {
+              DateUtils.getBriefRelativeTimeSpanString(context, Locale.getDefault(), row.date).first
+            } else {
+              ""
+            },
+            onOpen = {
+              val host = activity as? Activity ?: return@QuickListRow
+              PetasosMotion.haptic(host.window.decorView)
+              MainNavigator.get(host).goToConversation(
+                row.recipientId,
+                row.threadId,
+                ThreadTable.DistributionTypes.DEFAULT,
+                -1
+              )
+            },
+            onPhoto = {
+              context.startActivity(QuickListMembersActivity.intent(context, row.listId))
+            },
+            onEdit = { editListId = row.listId }
+          )
+        }
+      }
     }
+  }
+}
+
+@Composable
+private fun QuickListStepIcon(icon: SignalIcons) {
+  Box(
+    modifier = Modifier
+      .size(32.dp)
+      .clip(CircleShape)
+      .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    contentAlignment = Alignment.Center
+  ) {
+    Icon(
+      imageVector = icon.imageVector,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(18.dp)
+    )
   }
 }
 
@@ -1203,6 +1939,10 @@ fun ChatsListWithGroupsMode(
               onLoadMore = viewModel::loadMore,
               onOpenGroup = onOpenGroup,
               onThreadLongPress = onThreadLongPress,
+              onExpandGroup = viewModel::expandGroup,
+              onCollapseGroup = viewModel::collapseGroup,
+              onLoadOlderGroupMessages = viewModel::loadOlderGroupMessages,
+              onDownloadGroupMedia = viewModel::downloadGroupMedia,
               onPullUnread = { viewModel.setUnreadOnly(true) },
               onClearUnread = { viewModel.clearUnreadFilter() }
             )

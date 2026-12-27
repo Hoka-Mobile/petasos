@@ -45,6 +45,7 @@ class ChatsSettingsViewModel(
       localBackupsEnabled = ChatsSettingsRepository.isLocalBackupsEnabled(),
       folderCount = 0,
       chatListIsFolders = ChatsSettingsRepository.isChatListFolders(),
+      lineGroupLayoutEnabled = ChatsSettingsRepository.isLineGroupLayoutEnabled(),
       userUnregistered = ChatsSettingsRepository.isUserUnregistered(),
       clientDeprecated = ChatsSettingsRepository.isClientDeprecated(),
       isPlaintextExportEnabled = ChatsSettingsRepository.isPlaintextExportEnabled(),
@@ -71,6 +72,7 @@ class ChatsSettingsViewModel(
       is ChatsSettingsEvents.UseAddressBookChanged -> setUseAddressBook(event.enabled)
       is ChatsSettingsEvents.KeepMutedChatsArchivedChanged -> setKeepMutedChatsArchived(event.enabled)
       is ChatsSettingsEvents.ChatListStyleChanged -> setChatListFolders(event.folders)
+      is ChatsSettingsEvents.LineGroupLayoutChanged -> setLineGroupLayoutEnabled(event.enabled)
       is ChatsSettingsEvents.SkipMutedGroupBackgroundMediaChanged -> setSkipMutedGroupBackgroundMedia(event.enabled)
       is ChatsSettingsEvents.UseSystemEmojiChanged -> setUseSystemEmoji(event.enabled)
       is ChatsSettingsEvents.EnterKeySendsChanged -> setEnterKeySends(event.enabled)
@@ -137,6 +139,11 @@ class ChatsSettingsViewModel(
   private fun setChatListFolders(folders: Boolean) {
     _state.update { it.copy(chatListIsFolders = folders) }
     ChatsSettingsRepository.setChatListFolders(folders)
+  }
+
+  private fun setLineGroupLayoutEnabled(enabled: Boolean) {
+    _state.update { it.copy(lineGroupLayoutEnabled = enabled) }
+    ChatsSettingsRepository.setLineGroupLayoutEnabled(enabled)
   }
 
   private fun setSkipMutedGroupBackgroundMedia(enabled: Boolean) {

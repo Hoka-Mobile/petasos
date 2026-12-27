@@ -49,6 +49,7 @@ object ChatsSettingsTestTags {
   const val ROW_SKIP_MUTED_GROUP_MEDIA = "row-skip-muted-group-media"
   const val ROW_CHAT_LIST_DMS_AND_GROUPS = "row-chat-list-dms-and-groups"
   const val ROW_CHAT_LIST_FOLDERS = "row-chat-list-folders"
+  const val ROW_LINE_GROUP_LAYOUT = "row-line-group-layout"
   const val ROW_CHAT_FOLDERS = "row-chat-folders"
   const val ROW_EXPORT_CHAT_HISTORY = "row-export-chat-history"
   const val ROW_EXPORT_PROGRESS = "row-export-progress"
@@ -189,6 +190,17 @@ fun ChatsSettingsScreen(
               onClick = { onEvent(ChatsSettingsEvents.ChatListStyleChanged(folders = false)) }
             )
             .testTag(ChatsSettingsTestTags.ROW_CHAT_LIST_DMS_AND_GROUPS)
+        )
+      }
+
+      item {
+        Rows.ToggleRow(
+          modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_LINE_GROUP_LAYOUT),
+          text = stringResource(R.string.ChatsSettingsScreen__line_group_layout),
+          label = stringResource(R.string.ChatsSettingsScreen__line_group_layout_summary),
+          enabled = state.isRegisteredAndUpToDate() && !state.chatListIsFolders,
+          checked = state.lineGroupLayoutEnabled,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.LineGroupLayoutChanged(it)) }
         )
       }
 

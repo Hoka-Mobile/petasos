@@ -72,7 +72,8 @@ object EditMessageProcessor {
         applied = false,
         targetSentTimestamp = editMessage.targetSentTimestamp!!,
         serverTimestamp = envelope.serverTimestamp,
-        sentTimestamp = envelope.clientTimestamp
+        sentTimestamp = envelope.clientTimestamp,
+        envelopeId = UuidUtil.getStringUUID(envelope.serverGuid, envelope.serverGuidBinary)
       )
 
       return
@@ -100,7 +101,8 @@ object EditMessageProcessor {
         applied = false,
         targetSentTimestamp = editMessage.targetSentTimestamp!!,
         serverTimestamp = envelope.serverTimestamp,
-        sentTimestamp = envelope.clientTimestamp
+        sentTimestamp = envelope.clientTimestamp,
+        envelopeId = UuidUtil.getStringUUID(envelope.serverGuid, envelope.serverGuidBinary)
       )
       return
     }
@@ -131,7 +133,8 @@ object EditMessageProcessor {
         applied = true,
         targetSentTimestamp = editMessage.targetSentTimestamp!!,
         serverTimestamp = envelope.serverTimestamp,
-        sentTimestamp = envelope.clientTimestamp
+        sentTimestamp = envelope.clientTimestamp,
+        envelopeId = UuidUtil.getStringUUID(envelope.serverGuid, envelope.serverGuidBinary)
       )
 
       if (insertResult.needsThreadUpdate) {

@@ -6,22 +6,30 @@
 package org.thoughtcrime.securesms.groupsvisual
 
 import androidx.annotation.WorkerThread
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.database.select
 import org.signal.core.util.requireLong
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.withAttachments
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment
+import org.thoughtcrime.securesms.database.model.MmsMessageRecord
+import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 
 /**
- * Tab persistence plus per-card media enrichment for the Groups grid. Thread lists come from
+ * Tab persistence plus per-card enrichment for the Groups inbox. Thread lists come from
  * [GroupsVisualThreadSource] via [GroupsVisualBrowseLoader]; enrichment runs only for visible cards.
  */
 object GroupsVisualBrowseRepository {
 
   private const val MAX_COVERS = 2
   private const val EXTRA_SNIPPET_SCAN = 3
+  private const val VIDEO_THUMBNAIL_TIME_US = 1_000L
+  const val GROUP_MESSAGE_PAGE_SIZE = 40
 
   fun selectedTab(): InboxBrowseTab = SignalStore.groupsVisualBrowse.inboxTab
 
@@ -42,16 +50,111 @@ object GroupsVisualBrowseRepository {
     SignalStore.groupsVisualBrowse.lastCustomFolderId = id ?: 0L
   }
 
+  fun isLineGroupLayoutEnabled(): Boolean = SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled
+
+  fun setLineGroupLayoutEnabled(enabled: Boolean) {
+    SignalStore.groupsVisualBrowse.lineGroupLayoutEnabled = enabled
+  }
+
   /** Loads covers and extra message bodies for one card. Returns an empty value when nothing exists. */
   @WorkerThread
-  fun enrich(threadId: Long, attention: GroupAttentionKind): CardEnrichment {
-    val preview = if (attention != GroupAttentionKind.NONE) loadAttentionPreview(threadId, attention) else null
+  fun enrich(threadId: Long, attention: GroupAttentionKind, includeCoverMedia: Boolean = true): CardEnrichment {
+    val preview = if (attention != GroupAttentionKind.NONE) loadAttentionPreview(threadId, attention, includeCoverMedia) else null
     return CardEnrichment(
-      coverMedia = loadCoverMedia(threadId),
+      coverMedia = if (includeCoverMedia) loadCoverMedia(threadId) else emptyList(),
       extraSnippets = loadExtraSnippets(threadId),
-      attentionPreview = preview?.media,
+      attentionPreview = preview?.media?.takeIf { includeCoverMedia },
       attentionPreviewText = preview?.text
     )
+  }
+
+  @WorkerThread
+  fun loadGroupMessages(threadId: Long, offset: Int): List<ExpandedGroupMessage> {
+    val context = org.thoughtcrime.securesms.dependencies.AppDependencies.application
+    val records = MessageTable.mmsReaderFor(
+      SignalDatabase.messages.getConversation(
+        threadId = threadId,
+        offset = offset.toLong(),
+        limit = GROUP_MESSAGE_PAGE_SIZE.toLong(),
+        dateReceiveOrderBy = "DESC",
+        filterCollapsed = true
+      )
+    ).use { reader ->
+      reader.toList()
+    }
+    return records.withAttachments().map { record -> record.toExpandedGroupMessage(context) }
+  }
+
+  @WorkerThread
+  fun loadGroupMessage(threadId: Long, messageId: Long): ExpandedGroupMessage? {
+    val record = SignalDatabase.messages.getMessageRecord(messageId)
+    if (record.threadId != threadId) return null
+    return record.withAttachments().toExpandedGroupMessage(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
+  }
+
+  private fun MessageRecord.toExpandedGroupMessage(context: android.content.Context): ExpandedGroupMessage {
+    val media = if (this is MmsMessageRecord) {
+      slideDeck.slides.mapNotNull { slide ->
+        if (!slide.hasImage() && !slide.hasVideo()) return@mapNotNull null
+        val attachment = slide.asAttachment() as? DatabaseAttachment ?: return@mapNotNull null
+        val videoTransform = attachment.transformProperties?.takeIf { !it.skipTransform && it.videoTrim }
+        ExpandedGroupMedia(
+          attachmentId = attachment.attachmentId,
+          uri = attachment.uri,
+          contentType = attachment.contentType,
+          transferState = attachment.transferState,
+          thumbnailTimeUs = if (slide.hasVideo()) {
+            videoTransform
+              ?.videoTrimStartTimeUs
+              ?.takeIf { it > 0L }
+              ?: VIDEO_THUMBNAIL_TIME_US
+          } else {
+            0L
+          },
+          isVideo = slide.hasVideo(),
+          width = attachment.width,
+          height = attachment.height,
+          clipStartTimeMs = (videoTransform?.videoTrimStartTimeUs ?: 0L) / 1_000,
+          clipEndTimeMs = (videoTransform?.videoTrimEndTimeUs ?: 0L) / 1_000
+        )
+      }
+    } else {
+      emptyList()
+    }
+
+    return ExpandedGroupMessage(
+      id = id,
+      senderId = fromRecipient.id,
+      senderName = fromRecipient.getDisplayName(context),
+      outgoing = isOutgoing,
+      body = getDisplayBody(context).toString().trim(),
+      dateSent = dateSent,
+      media = media,
+      isUpdate = isUpdate,
+      quoteAuthorName = (this as? MmsMessageRecord)?.quote?.let { quote ->
+        org.thoughtcrime.securesms.recipients.Recipient.resolved(quote.author).getDisplayName(context)
+      },
+      quoteBody = (this as? MmsMessageRecord)?.quote?.displayText?.toString()?.takeIf { it.isNotBlank() },
+      reactions = reactions.map { reaction ->
+        val author = Recipient.resolved(reaction.author)
+        ExpandedGroupReaction(
+          emoji = reaction.emoji,
+          authorId = reaction.author,
+          authorName = author.getDisplayName(context)
+        )
+      }
+    )
+  }
+
+  @WorkerThread
+  fun requestGroupMediaDownload(attachmentId: AttachmentId) {
+    val attachment = requireNotNull(SignalDatabase.attachments.getAttachment(attachmentId)) {
+      "Preview media attachment no longer exists"
+    }
+    val jobId = AttachmentDownloadJob.downloadAttachmentIfNeeded(attachment)
+    check(jobId != null || attachment.uri != null) {
+      "Unable to queue preview media download"
+    }
   }
 
   @WorkerThread
@@ -96,7 +199,7 @@ object GroupsVisualBrowseRepository {
   }
 
   @WorkerThread
-  private fun loadAttentionPreview(threadId: Long, kind: GroupAttentionKind): AttentionPreview? {
+  private fun loadAttentionPreview(threadId: Long, kind: GroupAttentionKind, includeMedia: Boolean): AttentionPreview? {
     val (where, args) = when (kind) {
       GroupAttentionKind.MENTION ->
         (
@@ -122,7 +225,7 @@ object GroupsVisualBrowseRepository {
         if (!cursor.moveToFirst()) return null
         val messageId = cursor.requireLong(MessageTable.ID)
         val body = cursor.getString(cursor.getColumnIndexOrThrow(MessageTable.BODY))
-        AttentionPreview(media = firstAttachment(messageId), text = body?.takeIf { it.isNotBlank() })
+        AttentionPreview(media = if (includeMedia) firstAttachment(messageId) else null, text = body?.takeIf { it.isNotBlank() })
       }
   }
 

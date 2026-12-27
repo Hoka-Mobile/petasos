@@ -72,6 +72,7 @@ class ChatsSettingsViewModelTest {
     every { ChatsSettingsRepository.isLocalBackupsEnabled() } returns false
     every { ChatsSettingsRepository.getFolderCount() } returns 1
     every { ChatsSettingsRepository.isChatListFolders() } returns false
+    every { ChatsSettingsRepository.isLineGroupLayoutEnabled() } returns false
     every { ChatsSettingsRepository.isUserUnregistered() } returns false
     every { ChatsSettingsRepository.isClientDeprecated() } returns false
     every { ChatsSettingsRepository.isPlaintextExportEnabled() } returns true
@@ -83,6 +84,7 @@ class ChatsSettingsViewModelTest {
     every { ChatsSettingsRepository.setKeepMutedChatsArchived(any()) } just Runs
     every { ChatsSettingsRepository.setSkipMutedGroupBackgroundMedia(any()) } just Runs
     every { ChatsSettingsRepository.setChatListFolders(any()) } just Runs
+    every { ChatsSettingsRepository.setLineGroupLayoutEnabled(any()) } just Runs
     every { ChatsSettingsRepository.setPreferSystemEmoji(any()) } just Runs
     every { ChatsSettingsRepository.setEnterKeySends(any()) } just Runs
     every { ChatsSettingsRepository.startPlaintextExport(any(), any()) } just Runs
@@ -204,6 +206,16 @@ class ChatsSettingsViewModelTest {
 
     assertThat(viewModel.state.value.chatListIsFolders).isTrue()
     verify { ChatsSettingsRepository.setChatListFolders(true) }
+  }
+
+  @Test
+  fun `LineGroupLayoutChanged updates state and persists the preference`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+
+    viewModel.onEvent(ChatsSettingsEvents.LineGroupLayoutChanged(true))
+
+    assertThat(viewModel.state.value.lineGroupLayoutEnabled).isTrue()
+    verify { ChatsSettingsRepository.setLineGroupLayoutEnabled(true) }
   }
 
   @Test

@@ -36,9 +36,8 @@ class GroupsVisualCoverCache {
 
   @Synchronized
   fun complete(threadId: Long, key: EnrichKey, result: CardEnrichment) {
-    if (inFlight[threadId] == key) {
-      inFlight.remove(threadId)
-    }
+    if (inFlight[threadId] != key) return
+    inFlight.remove(threadId)
     val existing = entries[threadId]
     if (existing == null || existing.first != key || existing.second != result) {
       entries[threadId] = key to result

@@ -40,8 +40,8 @@ class CarelessWhisperDetectorTest {
       return id
     }
 
-    override fun hasEventWithSentTimestamp(senderId: Long, sentTimestamp: Long): Boolean =
-      rows.any { it.second.senderId == senderId && it.second.sentTimestamp == sentTimestamp }
+    override fun hasEventWithEnvelopeId(senderId: Long, envelopeId: String): Boolean =
+      rows.any { it.second.senderId == senderId && it.second.envelopeId == envelopeId }
 
     override fun sumWeightSince(senderId: Long, sinceMs: Long): Int =
       rows.filter { it.second.senderId == senderId && it.second.timestamp >= sinceMs }.sumOf { it.second.weight }
@@ -67,6 +67,7 @@ class CarelessWhisperDetectorTest {
   private var now = 1_000_000_000L
   private lateinit var detector: CarelessWhisperDetector
   private var sent = 1L
+  private var envelope = 1L
 
   private val alice = 10L
   private val bob = 11L
@@ -76,11 +77,19 @@ class CarelessWhisperDetectorTest {
     store = FakeStore()
     now = 1_000_000_000L
     sent = 1L
+    envelope = 1L
     detector = CarelessWhisperDetector(store) { now }
   }
 
-  private fun record(sender: Long, kind: CarelessWhisperProbeKind, isGroup: Boolean = false, sentTimestamp: Long? = sent++, receiptSent: Boolean = false): CarelessWhisperAlert {
-    return detector.record(sender, threadId = null, isGroup = isGroup, kind = kind, receiptSent = receiptSent, sentTimestamp = sentTimestamp)
+  private fun record(
+    sender: Long,
+    kind: CarelessWhisperProbeKind,
+    isGroup: Boolean = false,
+    sentTimestamp: Long? = sent++,
+    receiptSent: Boolean = false,
+    envelopeId: String? = "envelope-${envelope++}"
+  ): CarelessWhisperAlert {
+    return detector.record(sender, threadId = null, isGroup = isGroup, kind = kind, receiptSent = receiptSent, sentTimestamp = sentTimestamp, envelopeId = envelopeId)
   }
 
   // ---- Classifier (pure) ----
@@ -171,6 +180,7 @@ class CarelessWhisperDetectorTest {
     val server = now
     repeat(30) {
       val sentTs = sent++
+      val envelopeId = "out-of-order-$it"
       // First pass: target not in the DB yet, recent, known contact -> pending.
       val stealthy = CarelessWhisperClassifier.isMissingTargetStealthy(server - 2_000, server, window, isDirectStranger = false)
       val firstKind = if (it % 2 == 0) {
@@ -179,11 +189,11 @@ class CarelessWhisperDetectorTest {
         CarelessWhisperClassifier.classifyDelete(targetExists = false, applied = false, targetWasAlreadyDeleted = false, missingTargetIsStealthy = stealthy)
       }
       assertFalse(firstKind.isStealthy)
-      assertEquals(CarelessWhisperAlert.NONE, record(alice, firstKind, sentTimestamp = sentTs))
+      assertEquals(CarelessWhisperAlert.NONE, record(alice, firstKind, sentTimestamp = sentTs, envelopeId = envelopeId))
 
-      // Target arrives; early-cache replay of the same envelope is applied -> zero-weight duplicate.
+      // Target arrives; replaying the same envelope is a zero-weight duplicate.
       val replayKind = if (it % 2 == 0) REACTION_OTHER else DELETE_APPLIED
-      assertEquals(CarelessWhisperAlert.NONE, record(alice, replayKind, sentTimestamp = sentTs))
+      assertEquals(CarelessWhisperAlert.NONE, record(alice, replayKind, sentTimestamp = sentTs, envelopeId = envelopeId))
 
       now += 60_000
     }
@@ -354,13 +364,28 @@ class CarelessWhisperDetectorTest {
   // ---- Duplicates / linked devices / replays ----
 
   @Test
-  fun `same logical event seen again is recorded with weight 0 and does not count`() {
-    record(alice, SELF_REACTION, sentTimestamp = 42L)
-    record(alice, SELF_REACTION, sentTimestamp = 42L)
-    record(alice, SELF_REACTION, sentTimestamp = 42L)
+  fun `same envelope redelivery is recorded with weight 0 and does not count`() {
+    record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "server-envelope")
+    record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "server-envelope")
+    record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "server-envelope")
     assertEquals(3, store.rows.size)
     assertEquals(2, store.sumWeightSince(alice, 0))
     assertEquals(1, store.countStealthySince(alice, 0))
+  }
+
+  @Test
+  fun `reused sender timestamp with distinct envelopes still triggers burst alert`() {
+    assertEquals(CarelessWhisperAlert.NONE, record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "one"))
+    assertEquals(CarelessWhisperAlert.NONE, record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "two"))
+    assertEquals(CarelessWhisperAlert.BURST, record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = "three"))
+    assertEquals(6, store.sumWeightSince(alice, 0))
+  }
+
+  @Test
+  fun `missing envelope ids do not deduplicate repeated timestamps`() {
+    record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = null)
+    record(alice, SELF_REACTION, sentTimestamp = 42L, envelopeId = null)
+    assertEquals(4, store.sumWeightSince(alice, 0))
   }
 
   @Test
@@ -383,8 +408,9 @@ class CarelessWhisperDetectorTest {
 
   @Test
   fun `event toString does not leak sender or thread`() {
-    val event = CarelessWhisperProbeEvent(senderId = 123456L, threadId = 98765L, isGroup = false, kind = SELF_REACTION, weight = 2, receiptSent = false, sentTimestamp = 5L, timestamp = 6L)
+    val event = CarelessWhisperProbeEvent(senderId = 123456L, threadId = 98765L, isGroup = false, kind = SELF_REACTION, weight = 2, receiptSent = false, sentTimestamp = 5L, envelopeId = "hidden", timestamp = 6L)
     assertFalse(event.toString().contains("123456"))
     assertFalse(event.toString().contains("98765"))
+    assertFalse(event.toString().contains("hidden"))
   }
 }
