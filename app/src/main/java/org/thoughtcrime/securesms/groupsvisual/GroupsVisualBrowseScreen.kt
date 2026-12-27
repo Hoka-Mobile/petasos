@@ -363,7 +363,7 @@ fun GroupsVisualBrowseGrid(
 
     val layoutInfo = lineListState.layoutInfo
     val expandedItem = layoutInfo.visibleItemsInfo.firstOrNull { it.key == expandedThreadId } ?: return@LaunchedEffect
-    val overflow = expandedItem.bottom - layoutInfo.viewportEndOffset
+    val overflow = expandedItem.offset + expandedItem.size - layoutInfo.viewportEndOffset
     if (overflow > 0) {
       lineListState.animateScrollBy(overflow.toFloat())
     }
