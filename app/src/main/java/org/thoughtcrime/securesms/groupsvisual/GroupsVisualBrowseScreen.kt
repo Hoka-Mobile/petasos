@@ -899,8 +899,9 @@ private fun ExpandedGroupImage(
           CircularProgressIndicator()
         } else {
           Icon(
-            painter = painterResource(R.drawable.download_attachment),
+            painter = painterResource(R.drawable.symbol_arrow_down_tint_24),
             contentDescription = stringResource(R.string.GroupsVisualBrowse__download_preview_media),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(36.dp)
           )
         }
