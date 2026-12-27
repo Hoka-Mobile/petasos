@@ -141,7 +141,12 @@ data class ExpandedGroupMedia(
   val uri: Uri?,
   val contentType: String?,
   val transferState: Int,
-  val thumbnailTimeUs: Long = 0
+  val thumbnailTimeUs: Long = 0,
+  val isVideo: Boolean = false,
+  val width: Int = 0,
+  val height: Int = 0,
+  val clipStartTimeMs: Long = 0,
+  val clipEndTimeMs: Long = 0
 )
 
 data class ExpandedGroupReaction(

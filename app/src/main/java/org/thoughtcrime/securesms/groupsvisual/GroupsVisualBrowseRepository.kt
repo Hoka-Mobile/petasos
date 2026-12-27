@@ -97,20 +97,25 @@ object GroupsVisualBrowseRepository {
       slideDeck.slides.mapNotNull { slide ->
         if (!slide.hasImage() && !slide.hasVideo()) return@mapNotNull null
         val attachment = slide.asAttachment() as? DatabaseAttachment ?: return@mapNotNull null
+        val videoTransform = attachment.transformProperties?.takeIf { !it.skipTransform && it.videoTrim }
         ExpandedGroupMedia(
           attachmentId = attachment.attachmentId,
           uri = attachment.uri,
           contentType = attachment.contentType,
           transferState = attachment.transferState,
           thumbnailTimeUs = if (slide.hasVideo()) {
-            attachment.transformProperties
-              ?.takeIf { !it.skipTransform }
+            videoTransform
               ?.videoTrimStartTimeUs
               ?.takeIf { it > 0L }
               ?: VIDEO_THUMBNAIL_TIME_US
           } else {
             0L
-          }
+          },
+          isVideo = slide.hasVideo(),
+          width = attachment.width,
+          height = attachment.height,
+          clipStartTimeMs = (videoTransform?.videoTrimStartTimeUs ?: 0L) / 1_000,
+          clipEndTimeMs = (videoTransform?.videoTrimEndTimeUs ?: 0L) / 1_000
         )
       }
     } else {

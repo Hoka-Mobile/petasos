@@ -39,6 +39,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -93,13 +97,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.BorderStroke
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.theme.NameColors
+import org.signal.core.ui.R as CoreUiR
 import org.signal.glide.compose.GlideImage
 import org.signal.glide.compose.GlideImageScaleType
 import org.signal.glide.decryptableuri.DecryptableUri
@@ -121,6 +130,8 @@ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFold
 import org.thoughtcrime.securesms.conversationlist.ChatFolderAdapter
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.PetasosMotion
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.signal.video.VideoPlayer
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import java.util.Locale
@@ -236,6 +247,7 @@ fun GroupsVisualBrowseChrome(
                     )
                   }
                 }
+
               )
             }
         )
@@ -635,6 +647,14 @@ private fun ExpandedGroupMessageList(
   onDownloadMedia: (Long, AttachmentId) -> Unit
 ) {
   val listState = rememberLazyListState()
+  val consumeBoundaryScroll = remember {
+    object : NestedScrollConnection {
+      override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        return Offset(x = 0f, y = available.y)
+      }
+    }
+  }
+  var activeVideoAttachmentId by remember(messages.threadId) { mutableStateOf<AttachmentId?>(null) }
   LaunchedEffect(listState, messages.messages.size, messages.hasMore, messages.loadingOlder) {
     snapshotFlow {
       val layout = listState.layoutInfo
@@ -665,6 +685,7 @@ private fun ExpandedGroupMessageList(
       modifier = Modifier
         .fillMaxWidth()
         .heightIn(max = 480.dp)
+        .nestedScroll(consumeBoundaryScroll)
         .testTag(GroupsVisualBrowseTestTags.EXPANDED_MESSAGES)
     ) {
       itemsIndexed(
@@ -697,6 +718,11 @@ private fun ExpandedGroupMessageList(
           endsCluster = endsCluster,
           senderNameColor = expandedMessageNameColor(message.senderId, messages.messages),
           loadingMediaAttachmentIds = messages.loadingMediaAttachmentIds,
+          activeVideoAttachmentId = activeVideoAttachmentId,
+          onPlayVideo = { attachmentId -> activeVideoAttachmentId = attachmentId },
+          onStopVideo = { attachmentId ->
+            if (activeVideoAttachmentId == attachmentId) activeVideoAttachmentId = null
+          },
           onDownloadMedia = { attachmentId -> onDownloadMedia(message.id, attachmentId) }
         )
       }
@@ -728,6 +754,9 @@ private fun ExpandedGroupMessageRow(
   endsCluster: Boolean,
   senderNameColor: Color,
   loadingMediaAttachmentIds: Set<AttachmentId>,
+  activeVideoAttachmentId: AttachmentId?,
+  onPlayVideo: (AttachmentId) -> Unit,
+  onStopVideo: (AttachmentId) -> Unit,
   onDownloadMedia: (AttachmentId) -> Unit
 ) {
   val corners = ChatCaptureRules.bubbleCorners(message.outgoing, startsCluster, endsCluster)
@@ -814,6 +843,9 @@ private fun ExpandedGroupMessageRow(
             corners = corners,
             imageIsLastContent = index == message.media.lastIndex && message.body.isBlank(),
             isLoading = media.attachmentId in loadingMediaAttachmentIds,
+            isVideoActive = media.attachmentId == activeVideoAttachmentId,
+            onPlayVideo = { onPlayVideo(media.attachmentId) },
+            onStopVideo = { onStopVideo(media.attachmentId) },
             onDownload = { onDownloadMedia(media.attachmentId) }
           )
         }
@@ -865,6 +897,9 @@ private fun ExpandedGroupImage(
   corners: ChatCaptureRules.BubbleCorners,
   imageIsLastContent: Boolean,
   isLoading: Boolean,
+  isVideoActive: Boolean,
+  onPlayVideo: () -> Unit,
+  onStopVideo: () -> Unit,
   onDownload: () -> Unit
 ) {
   val imageShape = RoundedCornerShape(
@@ -880,16 +915,27 @@ private fun ExpandedGroupImage(
       .clip(imageShape)
   ) {
     if (media.uri != null) {
-      GlideImage(
-        model = DecryptableUri(
-          uri = media.uri,
-          thumbnailTimeUs = media.thumbnailTimeUs,
-          contentType = media.contentType
-        ),
-        imageSize = DpSize(width = maxWidth.coerceAtMost(280.dp), height = maxHeight.coerceAtMost(360.dp)),
-        scaleType = GlideImageScaleType.FIT_CENTER,
-        modifier = Modifier.fillMaxSize()
-      )
+      if (media.isVideo) {
+        ExpandedGroupVideo(
+          media = media,
+          isActive = isVideoActive,
+          onPlay = onPlayVideo,
+          onStop = onStopVideo,
+          maxWidth = maxWidth.coerceAtMost(280.dp),
+          maxHeight = maxHeight.coerceAtMost(360.dp)
+        )
+      } else {
+        GlideImage(
+          model = DecryptableUri(
+            uri = media.uri,
+            thumbnailTimeUs = media.thumbnailTimeUs,
+            contentType = media.contentType
+          ),
+          imageSize = DpSize(width = maxWidth.coerceAtMost(280.dp), height = maxHeight.coerceAtMost(360.dp)),
+          scaleType = GlideImageScaleType.FIT_CENTER,
+          modifier = Modifier.fillMaxSize()
+        )
+      }
     } else {
       Box(
         modifier = Modifier
@@ -913,6 +959,98 @@ private fun ExpandedGroupImage(
     }
   }
 }
+
+@Composable
+private fun ExpandedGroupVideo(
+  media: ExpandedGroupMedia,
+  isActive: Boolean,
+  onPlay: () -> Unit,
+  onStop: () -> Unit,
+  maxWidth: Dp,
+  maxHeight: Dp
+) {
+  val aspectRatio = if (media.width > 0 && media.height > 0) {
+    media.width.toFloat() / media.height
+  } else {
+    16f / 9f
+  }
+  val frameWidth = minOf(maxWidth, maxHeight * aspectRatio)
+  val frameHeight = minOf(maxHeight, maxWidth / aspectRatio)
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val isActiveState = rememberUpdatedState(isActive)
+  val onStopState = rememberUpdatedState(onStop)
+
+  DisposableEffect(media.attachmentId) {
+    onDispose {
+      if (isActiveState.value) onStopState.value()
+    }
+  }
+
+  Box(modifier = Modifier.size(frameWidth, frameHeight), contentAlignment = Alignment.Center) {
+    if (isActive) {
+      var videoPlayer by remember(media.attachmentId) { mutableStateOf<VideoPlayer?>(null) }
+      DisposableEffect(lifecycleOwner, videoPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+          if (event == Lifecycle.Event.ON_PAUSE) videoPlayer?.pause()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+      }
+      AndroidView(
+        factory = { context ->
+          VideoPlayer(context).apply {
+            setExoPlayerPool(AppDependencies.exoPlayerPool)
+            setKeepContentOnPlayerReset(true)
+            if (media.clipEndTimeMs > media.clipStartTimeMs) {
+              setVideoSource(
+                media.uri!!,
+                true,
+                GROUP_PREVIEW_VIDEO_PLAYER_TAG,
+                media.clipStartTimeMs,
+                media.clipEndTimeMs
+              )
+            } else {
+              setVideoSource(media.uri!!, true, GROUP_PREVIEW_VIDEO_PLAYER_TAG)
+            }
+            videoPlayer = this
+          }
+        },
+        onRelease = { player ->
+          if (videoPlayer === player) videoPlayer = null
+          player.cleanup()
+        },
+        modifier = Modifier.fillMaxSize()
+      )
+    } else {
+      GlideImage(
+        model = DecryptableUri(
+          uri = media.uri!!,
+          thumbnailTimeUs = media.thumbnailTimeUs,
+          contentType = media.contentType
+        ),
+        imageSize = DpSize(frameWidth, frameHeight),
+        scaleType = GlideImageScaleType.FIT_CENTER,
+        modifier = Modifier.fillMaxSize()
+      )
+      Box(
+        modifier = Modifier
+          .size(56.dp)
+          .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+          .clickable(onClick = onPlay),
+        contentAlignment = Alignment.Center
+      ) {
+        Icon(
+          painter = painterResource(CoreUiR.drawable.symbol_play_fill_24),
+          contentDescription = stringResource(R.string.GroupsVisualBrowse__play_video),
+          tint = Color.White,
+          modifier = Modifier.size(32.dp)
+        )
+      }
+    }
+  }
+}
+
+private const val GROUP_PREVIEW_VIDEO_PLAYER_TAG = "GroupPreview"
 
 @Composable
 fun DirectMessagesList(
