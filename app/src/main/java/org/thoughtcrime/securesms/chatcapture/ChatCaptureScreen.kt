@@ -380,6 +380,7 @@ private fun CaptureReplay(
     }
   ) { padding ->
     val isGroup by rememberRecipientField(capture.recipientId) { isGroup }
+  val chatColor by rememberRecipientField(capture.recipientId) { chatColors.asSingleColor() }
     val senderKeys = remember(capture.messages) {
       ChatCaptureRules.incomingSenderKeys(
         capture.messages.filter { !it.isUpdate }.map { it.senderId.toLong() to it.isOutgoing }
@@ -427,7 +428,8 @@ private fun CaptureReplay(
               groupChat = isGroup,
               showAvatar = isGroup && endsCluster && !message.isOutgoing,
               bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
-              senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
+              senderNameColor = groupSenderNameColor(message.senderId, senderKeys),
+              outgoingColor = if (message.isOutgoing) Color(chatColor) else null
             )
           }
         }
@@ -439,6 +441,7 @@ private fun CaptureReplay(
 @Composable
 internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map<String, CaptureImageBitmap?>) {
   val isGroup by rememberRecipientField(capture.recipientId) { isGroup }
+  val chatColor by rememberRecipientField(capture.recipientId) { chatColors.asSingleColor() }
   val senderKeys = remember(capture.messages) {
     ChatCaptureRules.incomingSenderKeys(
       capture.messages.filter { !it.isUpdate }.map { it.senderId.toLong() to it.isOutgoing }
@@ -491,7 +494,8 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map
             groupChat = isGroup,
             showAvatar = isGroup && endsCluster && !message.isOutgoing,
             bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
-            senderNameColor = groupSenderNameColor(message.senderId, senderKeys)
+            senderNameColor = groupSenderNameColor(message.senderId, senderKeys),
+            outgoingColor = if (message.isOutgoing) Color(chatColor) else null
           )
         }
       }
@@ -632,7 +636,7 @@ internal fun ReplayUpdate(message: ChatCaptureMessage) {
   ) {
     if (message.body.isNotBlank()) {
       Text(
-        text = message.body,
+        text = MentionMarks.annotate(message.body),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
@@ -650,7 +654,8 @@ internal fun ReplayBubble(
   groupChat: Boolean = false,
   showAvatar: Boolean = false,
   bubbleCorners: ChatCaptureRules.BubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, true, true),
-  senderNameColor: Color = MaterialTheme.colorScheme.primary
+  senderNameColor: Color = MaterialTheme.colorScheme.primary,
+  outgoingColor: Color? = null
 ) {
   val configuration = LocalConfiguration.current
   val maxBubbleWidth = maxOf(320, configuration.screenWidthDp / 2 + 20).dp
@@ -684,11 +689,12 @@ internal fun ReplayBubble(
         }
       }
       Surface(
-        color = if (message.isOutgoing) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (message.isOutgoing) outgoingColor ?: MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = bubbleShape,
         modifier = if (message.images.isNotEmpty()) Modifier.width(previewWidthDp.dp) else Modifier.widthIn(max = maxBubbleWidth)
       ) {
         Column(modifier = if (message.images.isEmpty()) Modifier.padding(horizontal = 10.dp, vertical = 12.dp) else Modifier) {
+        OutgoingTheme(outgoingColor) {
           if (showSenderName && message.senderName.isNotBlank()) {
             Text(
               text = message.senderName,
@@ -726,7 +732,7 @@ internal fun ReplayBubble(
               verticalAlignment = Alignment.Bottom
             ) {
               Text(
-                text = message.body,
+                text = MentionMarks.annotate(message.body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f, fill = false)
@@ -761,6 +767,7 @@ internal fun ReplayBubble(
             }
           }
         }
+      }
       }
     }
     if (message.reactions.isNotEmpty()) {
@@ -853,7 +860,7 @@ internal fun MessageQuotePreview(author: String, body: String) {
         Text(author, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
       }
       Text(
-        body,
+        MentionMarks.annotate(body),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 2,

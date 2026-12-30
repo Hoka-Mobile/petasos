@@ -133,7 +133,8 @@ data class ExpandedGroupMessage(
   val media: List<ExpandedGroupMedia>,
   val quoteAuthorName: String? = null,
   val quoteBody: String? = null,
-  val reactions: List<ExpandedGroupReaction> = emptyList()
+  val reactions: List<ExpandedGroupReaction> = emptyList(),
+  val chatColor: Int? = null
 )
 
 data class ExpandedGroupMedia(

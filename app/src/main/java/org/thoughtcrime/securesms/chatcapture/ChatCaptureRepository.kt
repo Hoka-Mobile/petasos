@@ -11,6 +11,8 @@ import kotlinx.coroutines.withContext
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.ImageMetadataSanitizer
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.MentionUtil
+import org.thoughtcrime.securesms.components.mention.MentionAnnotation
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.conversation.ConversationMessage
 import org.thoughtcrime.securesms.database.PetasosChatCaptureTable
@@ -107,7 +109,7 @@ class ChatCaptureRepository(private val context: Context) {
         quoteAuthorName = (record as? MmsMessageRecord)?.quote?.let { quote ->
           Recipient.resolved(quote.author).getDisplayName(context).ifBlank { you }
         },
-        quoteBody = (record as? MmsMessageRecord)?.quote?.displayText?.toString()?.takeIf { it.isNotBlank() },
+        quoteBody = (record as? MmsMessageRecord)?.quote?.displayText?.let { t -> MentionMarks.mark(MentionUtil.updateBodyAndMentionsWithDisplayNames(context, t, MentionAnnotation.getMentionsFromAnnotations(t))) }?.takeIf { it.isNotBlank() },
         receipt = snapshotReceipt(record, outgoing, isUpdate),
         forceTime = record.isEditMessage || record.expiresIn > 0L || record.pinnedUntil > 0L || record.isStarred
       )
@@ -135,7 +137,8 @@ class ChatCaptureRepository(private val context: Context) {
 
   private fun snapshotBody(record: MessageRecord): String {
     if (!record.isUpdate) {
-      return record.body ?: ""
+      if (record.isRemoteDelete) return deletedText(context, record)
+      return MentionMarks.mark(MentionUtil.updateBodyWithDisplayNames(context, record, record.body ?: ""))
     }
     return try {
       record.getDisplayBody(context).toString().trim()
