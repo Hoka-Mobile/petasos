@@ -50,6 +50,12 @@ object UnifiedPushAccountTransition {
   @JvmStatic
   fun initializeFromSignalStore() {
     val values = SignalStore.unifiedpush
+    // Clear a marker left behind after registration already finished.
+    if (values.hasIncompleteAccountTransition && values.pendingRelayCleanup == null &&
+      SignalStore.registration.isRegistrationComplete && hasCoherentRegisteredContext()
+    ) {
+      values.setIncompleteAccountTransition(false)
+    }
     val marker = values.hasIncompleteAccountTransition || values.pendingRelayCleanup != null
     UnifiedPushLifecycle.initialize(
       incompleteTransition = marker,
