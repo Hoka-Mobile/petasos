@@ -381,6 +381,17 @@ class PetasosNotesTable(context: Context, databaseHelper: SignalDatabase) : Data
    * @return the note id.
    */
   fun saveNote(noteId: Long?, title: String, body: String, tags: Collection<String>, references: Collection<PetasosNoteReference>): Long {
+    return try {
+      writeNote(noteId, title, body, tags, references)
+    } catch (e: SQLiteException) {
+      if (!isFtsError(e)) throw e
+      Log.w(TAG, "Notes FTS failed on save; rebuilding the notes index.")
+      writableDatabase.withinTransaction { db -> resetFtsTables(db) }
+      writeNote(noteId, title, body, tags, references)
+    }
+  }
+
+  private fun writeNote(noteId: Long?, title: String, body: String, tags: Collection<String>, references: Collection<PetasosNoteReference>): Long {
     val now = System.currentTimeMillis()
     val normalizedTags = PetasosNoteText.normalizeTags(tags)
 
