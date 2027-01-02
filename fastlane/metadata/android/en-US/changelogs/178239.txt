@@ -1,0 +1,1 @@
+Removes maps and location services.
