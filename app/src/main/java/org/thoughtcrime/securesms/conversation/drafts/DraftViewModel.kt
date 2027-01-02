@@ -94,11 +94,6 @@ class DraftViewModel @JvmOverloads constructor(
     }
   }
 
-  fun setLocationDraft(place: SignalPlace) {
-    store.update {
-      saveDraftsIfChanged(it, it.copy(locationDraft = Draft(Draft.LOCATION, place.serialize() ?: "")))
-    }
-  }
 
   fun clearLocationDraft() {
     store.update {

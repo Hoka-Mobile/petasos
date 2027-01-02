@@ -52,12 +52,10 @@ import org.thoughtcrime.securesms.components.AudioView;
 import org.thoughtcrime.securesms.components.DocumentView;
 import org.thoughtcrime.securesms.components.RemovableEditableMediaView;
 import org.thoughtcrime.securesms.components.ThumbnailView;
-import org.thoughtcrime.securesms.components.location.SignalMapView;
 import org.thoughtcrime.securesms.components.location.SignalPlace;
 import org.thoughtcrime.securesms.conversation.MessageSendType;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
-import org.thoughtcrime.securesms.maps.PlacePickerActivity;
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.sms.MessageSender;
@@ -85,7 +83,6 @@ public class AttachmentManager {
   private ThumbnailView              thumbnail;
   private AudioView                  audioView;
   private DocumentView               documentView;
-  private SignalMapView              mapView;
 
   private @NonNull  List<Uri>       garbage = new LinkedList<>();
   private @NonNull  Optional<Slide> slide   = Optional.empty();
@@ -104,7 +101,6 @@ public class AttachmentManager {
       this.thumbnail          = root.findViewById(R.id.attachment_thumbnail);
       this.audioView          = root.findViewById(R.id.attachment_audio);
       this.documentView       = root.findViewById(R.id.attachment_document);
-      this.mapView            = root.findViewById(R.id.attachment_location);
       this.removableMediaView = root.findViewById(R.id.removable_media_view);
 
       removableMediaView.setRemoveClickListener(new RemoveButtonListener());
@@ -182,51 +178,7 @@ public class AttachmentManager {
     this.slide = Optional.of(slide);
   }
 
-  public ListenableFuture<Boolean> setLocation(@NonNull final SignalPlace place,
-                                               @NonNull final MediaConstraints constraints)
-  {
-    inflateStub();
 
-    SettableFuture<Boolean>  returnResult = new SettableFuture<>();
-    ListenableFuture<Bitmap> future       = mapView.display(place);
-
-    attachmentViewStub.get().setVisibility(View.VISIBLE);
-    removableMediaView.display(mapView, false);
-
-    future.addListener(new AssertedSuccessListener<Bitmap>() {
-      @Override
-      public void onSuccess(@NonNull Bitmap result) {
-        byte[]        blob          = BitmapUtil.toByteArray(result);
-        Uri           uri           = AppDependencies.getBlobs()
-                                                     .forData(blob)
-                                                     .withMimeType(MediaUtil.IMAGE_JPEG)
-                                                     .createForSingleSessionInMemory();
-        LocationSlide locationSlide = new LocationSlide(context, uri, blob.length, place);
-
-        ThreadUtil.runOnMain(() -> {
-          setSlide(locationSlide);
-          attachmentListener.onAttachmentChanged();
-          returnResult.set(true);
-        });
-      }
-    });
-
-    return returnResult;
-  }
-
-  public void setLocation(@NonNull final SignalPlace place,
-                          @NonNull final Uri thumbnailUri)
-  {
-    inflateStub();
-
-    mapView.display(place);
-
-    attachmentViewStub.get().setVisibility(View.VISIBLE);
-    removableMediaView.display(mapView, false);
-    LocationSlide locationSlide = new LocationSlide(context, thumbnailUri, AppDependencies.getBlobs().getFileSize(thumbnailUri), place);
-    setSlide(locationSlide);
-    attachmentListener.onAttachmentChanged();
-  }
 
   public boolean isAttachmentPresent() {
     return attachmentViewStub.resolved() && attachmentViewStub.get().getVisibility() == View.VISIBLE;
@@ -263,18 +215,6 @@ public class AttachmentManager {
                .execute();
   }
 
-  public static void selectLocation(Fragment fragment, int requestCode, @ColorInt int chatColor) {
-    if (Permissions.hasAny(fragment.requireContext(), Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {
-      PlacePickerActivity.startActivityForResultAtCurrentLocation(fragment, requestCode, chatColor);
-    } else {
-      Permissions.with(fragment)
-                 .request(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                 .ifNecessary()
-                 .withPermanentDenialDialog(fragment.getString(R.string.AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location))
-                 .onSomeGranted((permissions) -> PlacePickerActivity.startActivityForResultAtCurrentLocation(fragment, requestCode, chatColor))
-                 .execute();
-    }
-  }
 
 
   public static void showRequestToActivatePayments(@NonNull Context context, @NonNull Recipient recipient) {

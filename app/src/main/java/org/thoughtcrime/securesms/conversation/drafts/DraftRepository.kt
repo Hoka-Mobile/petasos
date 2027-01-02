@@ -158,10 +158,6 @@ class DraftRepository(
       return ShareOrDraftData.SetEditMessage(messageEdit, draftText, clearQuote = drafts.none { it.type == DraftTable.Draft.QUOTE }) to drafts
     }
 
-    val location: SignalPlace? = drafts.firstOrNull { it.type == DraftTable.Draft.LOCATION }?.let { SignalPlace.deserialize(it.value) }
-    if (location != null) {
-      return ShareOrDraftData.SetLocation(location, draftText) to drafts
-    }
 
     val quote: ConversationMessage? = drafts.firstOrNull { it.type == DraftTable.Draft.QUOTE }?.let { loadDraftQuoteInternal(it.value) }
     if (quote != null) {
@@ -264,7 +260,6 @@ class DraftRepository(
     data class StartSendMedia(val mediaList: List<Media>, val text: CharSequence?) : ShareOrDraftData
     data class SetMedia(val media: Uri, val mediaType: SlideFactory.MediaType, val text: CharSequence?) : ShareOrDraftData
     data class SetText(val text: CharSequence) : ShareOrDraftData
-    data class SetLocation(val location: SignalPlace, val draftText: CharSequence?) : ShareOrDraftData
     data class SetQuote(val quote: ConversationMessage, val draftText: CharSequence?) : ShareOrDraftData
     data class SetEditMessage(val messageEdit: ConversationMessage, val draftText: CharSequence?, val clearQuote: Boolean) : ShareOrDraftData
   }

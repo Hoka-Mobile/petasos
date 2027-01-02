@@ -29,7 +29,6 @@ import org.thoughtcrime.securesms.contactshare.SharedContactSource
 import org.thoughtcrime.securesms.conversation.MessageSendType
 import org.thoughtcrime.securesms.conversation.colors.ChatColors
 import org.thoughtcrime.securesms.giph.ui.GiphyActivity
-import org.thoughtcrime.securesms.maps.PlacePickerActivity
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher
 
@@ -53,7 +52,6 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
   private val mediaSelectionLauncher = fragment.registerForActivityResult(MediaSelection) { result -> callbacks.onMediaSend(result) }
   private val gifSearchLauncher = fragment.registerForActivityResult(GifSearch) { result -> callbacks.onMediaSend(result) }
   private val mediaGalleryLauncher = fragment.registerForActivityResult(MediaGallery) { result -> callbacks.onMediaSend(result) }
-  private val selectLocationLauncher = fragment.registerForActivityResult(SelectLocation) { result -> callbacks.onLocationSelected(result?.place) }
   private val selectFileLauncher = fragment.registerForActivityResult(SelectFile) { result -> callbacks.onFileSelected(result) }
   private val cameraLauncher = fragment.registerForActivityResult(MediaCapture) { result -> callbacks.onMediaSend(result) }
 
@@ -99,20 +97,6 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     gifSearchLauncher.launch(GifSearchInput(recipientId, text))
   }
 
-  fun launchSelectLocation(chatColors: ChatColors) {
-    if (Permissions.hasAny(fragment.requireContext(), Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {
-      selectLocationLauncher.launch(chatColors)
-    } else {
-      Permissions.with(fragment)
-        .request(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        .ifNecessary()
-        .withRationaleDialog(fragment.getString(R.string.AttachmentManager_signal_allow_access_location), fragment.getString(R.string.AttachmentManager_signal_allow_signal_access_location), R.drawable.symbol_location_white_24)
-        .withPermanentDenialDialog(fragment.getString(R.string.AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location), null, R.string.AttachmentManager_signal_allow_access_location, R.string.AttachmentManager_signal_to_send_location, fragment.parentFragmentManager)
-        .onAnyDenied { Toast.makeText(fragment.requireContext(), R.string.AttachmentManager_signal_needs_location_access, Toast.LENGTH_LONG).show() }
-        .onSomeGranted { selectLocationLauncher.launch(chatColors) }
-        .execute()
-    }
-  }
 
   fun launchSelectFile(): Boolean {
     try {
@@ -227,21 +211,6 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     }
   }
 
-  private object SelectLocation : ActivityResultContract<ChatColors, SelectLocationOutput?>() {
-    override fun createIntent(context: Context, input: ChatColors): Intent {
-      return Intent(context, PlacePickerActivity::class.java)
-        .putExtra(PlacePickerActivity.KEY_CHAT_COLOR, input.asSingleColor())
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): SelectLocationOutput? {
-      return if (resultCode == Activity.RESULT_OK && intent != null) {
-        val address = PlacePickerActivity.addressFromData(intent) ?: return null
-        SelectLocationOutput(SignalPlace(address))
-      } else {
-        null
-      }
-    }
-  }
 
   private object SelectFile : ActivityResultContract<SelectFile.SelectFileMode, Uri?>() {
     override fun createIntent(context: Context, input: SelectFileMode): Intent {
@@ -279,7 +248,6 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     fun onSendContacts(contacts: List<Contact>)
     fun onMediaSend(result: MediaSendActivityResult?)
     fun onContactSelect(source: SharedContactSource?)
-    fun onLocationSelected(place: SignalPlace?)
     fun onFileSelected(uri: Uri?)
   }
 }

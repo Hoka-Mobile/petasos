@@ -570,7 +570,6 @@ dependencies {
   implementation(files("libs/molly-argon2-classes.jar"))
   implementation(files("libs/molly-native-utils-classes.jar"))
   implementation(libs.gosimple.nbvcxz)
-  implementation(libs.osmdroid.android)
   implementation(libs.unifiedpush.connector) {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
     exclude(group = "com.google.protobuf", module = "protobuf-java")

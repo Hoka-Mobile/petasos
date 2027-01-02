@@ -59,11 +59,7 @@ import org.thoughtcrime.securesms.util.SignalLocalMetrics
 import org.thoughtcrime.securesms.util.VibrateUtil
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingModel
 import org.signal.core.util.concurrent.SignalExecutors
-import org.thoughtcrime.securesms.journey.CollieJourneyCardView
 import org.thoughtcrime.securesms.journey.PetasosJourneyCodec
-import org.thoughtcrime.securesms.journey.JourneyActivity
-import org.thoughtcrime.securesms.journey.JourneyPlaceResolver
-import org.thoughtcrime.securesms.journey.NzAddressDetector
 import org.thoughtcrime.securesms.util.hasExtraText
 import org.thoughtcrime.securesms.util.hasNoBubble
 import org.thoughtcrime.securesms.util.isBodyTruncated
@@ -432,12 +428,8 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.body.visible = bodyText.isNotEmpty()
     binding.body.text = bodyText
 
-    presentCollieJourneyCard()
   }
 
-  private fun presentCollieJourneyCard() {
-    uniqueJourneyCard("collie_journey_card")?.let { binding.bodyWrapper.removeView(it) }
-  }
 
   private fun canOfferAddressLookup(): Boolean {
     if (!conversationContext.isMessageRequestAccepted) return false
@@ -445,66 +437,9 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     return recipient.isSelf || recipient.isGroup || recipient.isSystemContact || recipient.isProfileSharing
   }
 
-  private fun uniqueJourneyCard(tag: String): CollieJourneyCardView? {
-    var keep: CollieJourneyCardView? = null
-    val extras = mutableListOf<android.view.View>()
-    for (i in 0 until binding.bodyWrapper.childCount) {
-      val child = binding.bodyWrapper.getChildAt(i)
-      if (child is CollieJourneyCardView && child.tag == tag) {
-        if (keep == null) keep = child else extras.add(child)
-      }
-    }
-    extras.forEach { binding.bodyWrapper.removeView(it) }
-    return keep
-  }
 
-  private fun newJourneyCard(tag: String): CollieJourneyCardView {
-    return CollieJourneyCardView(context).also {
-      it.tag = tag
-      val insertAt = if (binding.senderNameWithLabel != null && binding.bodyWrapper.childCount > 0) 1 else 0
-      binding.bodyWrapper.addView(it, insertAt.coerceAtMost(binding.bodyWrapper.childCount))
-    }
-  }
 
-  private fun showJourneyCard(
-    existing: CollieJourneyCardView?,
-    tag: String,
-    payload: PetasosJourneyCodec.Payload
-  ) {
-    val card = existing ?: newJourneyCard(tag)
-    card.onUnresolvedAddressClick = null
-    card.onCardClick = { p -> openJourneyFromPayload(p) }
-    // Incoming cards stay offline-only until the user taps to load tiles.
-    card.bind(payload, allowLiveTiles = conversationMessage.messageRecord.isOutgoing)
-    binding.body.visible = true
-  }
 
-  private fun openJourneyFromPayload(p: PetasosJourneyCodec.Payload) {
-    val record = conversationMessage.messageRecord
-    val recipient = conversationMessage.threadRecipient
-    if (p.status == PetasosJourneyCodec.Status.WAITING && record.isOutgoing && recipient != null) {
-      JourneyActivity.openForDrive(
-        context,
-        recipient.id,
-        record.threadId,
-        p.destLat,
-        p.destLon,
-        p.destLabel,
-        p.journeyId
-      )
-    } else {
-      JourneyActivity.openEtaWatch(
-        context,
-        p.destLat,
-        p.destLon,
-        p.destLabel,
-        p.etaMinutes,
-        p.status.wire,
-        p.parkLat,
-        p.parkLon
-      )
-    }
-  }
 
   private fun linkifyMessageBody(messageBody: Spannable) {
     V2ConversationItemUtils.linkifyUrlLinks(messageBody, conversationContext.selectedItems.isEmpty(), conversationContext.clickListener::onUrlClicked, conversationMessage.messageRecord.isBodyTruncated())

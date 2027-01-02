@@ -2733,14 +2733,6 @@ class ConversationFragment :
         inputPanel.clickOnComposeInput()
       }
 
-      is ShareOrDraftData.SetLocation -> {
-        // Legacy location drafts become text-only (no JPEG snapshot).
-        val body = data.location.description
-        composeText.setDraftText(body)
-        draftViewModel.setTextDraft(body, emptyList(), null)
-        draftViewModel.clearLocationDraft()
-        inputPanel.clickOnComposeInput()
-      }
 
       is ShareOrDraftData.SetEditMessage -> {
         composeText.setDraftText(data.draftText)
@@ -4365,15 +4357,6 @@ class ConversationFragment :
     override fun onLinkPreviewClicked(linkPreview: LinkPreview) {
       activity ?: return
       val recipientId = viewModel.recipientSnapshot?.id
-      if (org.thoughtcrime.securesms.journey.JourneyLinkHandler.openIfJourneyLink(
-          requireContext(),
-          linkPreview.url,
-          recipientId,
-          viewModel.threadId
-        )
-      ) {
-        return
-      }
       openLink(linkPreview.url)
     }
 
@@ -4791,15 +4774,6 @@ class ConversationFragment :
       }
       // Petasos NZ journey: geo / OSM location links open in-app route or ETA (no third-party app).
       val recipientId = viewModel.recipientSnapshot?.id
-      if (org.thoughtcrime.securesms.journey.JourneyLinkHandler.openIfJourneyLink(
-          requireContext(),
-          url,
-          recipientId,
-          viewModel.threadId
-        )
-      ) {
-        return true
-      }
       openLink(url)
       return true
     }
@@ -5538,19 +5512,6 @@ class ConversationFragment :
       }
     }
 
-    override fun onLocationSelected(place: SignalPlace?) {
-      if (place != null) {
-        // Text-only location: address + geo + OSM + invisible journey trailer.
-        // Petasos peers render a client-side minimap; Signal sees plain text.
-        val body = place.description
-        composeText.setDraftText(body)
-        draftViewModel.setTextDraft(body, emptyList(), null)
-        draftViewModel.clearLocationDraft()
-        inputPanel.clickOnComposeInput()
-      } else {
-        Log.w(TAG, "Location missing address data")
-      }
-    }
 
     override fun onFileSelected(uri: Uri?) {
       if (uri != null) {
@@ -6061,7 +6022,6 @@ class ConversationFragment :
 
           AttachmentKeyboardButton.CONTACT -> conversationActivityResultContracts.launchSelectContact(recipient.id)
 
-          AttachmentKeyboardButton.LOCATION -> conversationActivityResultContracts.launchSelectLocation(recipient.chatColors)
 
           AttachmentKeyboardButton.FILE -> {
             if (!conversationActivityResultContracts.launchSelectFile()) {
