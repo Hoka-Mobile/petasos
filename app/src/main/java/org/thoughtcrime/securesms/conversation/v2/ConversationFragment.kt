@@ -3219,8 +3219,10 @@ class ConversationFragment :
         val threadId = args.threadId
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.IO) {
-          QuickSendSender.keepInListChat(appContext, recipient, threadId, payload)
           val chatIds = SignalDatabase.quickSends.members(listId)
+          val dialogContext = withContext(Dispatchers.Main) { requireContext() }
+          if (!org.thoughtcrime.securesms.quicksends.QuickSendSafetyCheck.confirm(dialogContext, chatIds)) return@launch
+          QuickSendSender.keepInListChat(appContext, recipient, threadId, payload)
           QuickSendSender.send(appContext, payload, chatIds, skipSafetyNumberPrompt = true)
           withContext(Dispatchers.Main) {
             if (clearCompose && isAdded) {
@@ -3809,24 +3811,25 @@ class ConversationFragment :
       Toast.makeText(requireContext(), R.string.ChatCapture__nothing_on_screen, Toast.LENGTH_SHORT).show()
       return
     }
-    persistChatCapture(messages)
+    persistChatCapture(messages, withScreen = true)
   }
 
   private fun saveChatCapture() {
     val messages = adapter.selectedItems
       .map { it.conversationMessage }
       .distinctBy { it.messageRecord.id }
-    persistChatCapture(messages) { finishActionMode() }
+    persistChatCapture(messages, afterSave = { finishActionMode() })
   }
 
-  private fun persistChatCapture(messages: List<ConversationMessage>, afterSave: () -> Unit = {}) {
+  private fun persistChatCapture(messages: List<ConversationMessage>, withScreen: Boolean = false, afterSave: () -> Unit = {}) {
     if (messages.isEmpty()) {
       return
     }
-    (binding.root as? android.view.ViewGroup)?.let { PetasosMotion.snapshot(it) }
     val recipient = viewModel.recipientSnapshot ?: return
     val appContext = requireContext().applicationContext
     viewLifecycleOwner.lifecycleScope.launch {
+      val shot = if (withScreen && requireContext().getSharedPreferences("petasos_prefs", 0).getBoolean("capture_as_image", true)) org.thoughtcrime.securesms.chatcapture.PetasosCaptureSnapshot.grab(requireActivity().window) else null
+      (binding.root as? android.view.ViewGroup)?.let { PetasosMotion.snapshot(it) }
       try {
         val captureId = ChatCaptureRepository(appContext).save(
           threadId = viewModel.threadId,
@@ -3834,6 +3837,7 @@ class ConversationFragment :
           chatTitle = recipient.getDisplayName(appContext),
           conversationMessages = messages
         )
+        shot?.let { withContext(Dispatchers.IO) { runCatching { org.thoughtcrime.securesms.chatcapture.PetasosCaptureSnapshot.store(appContext, captureId, it) } } }
         withContext(Dispatchers.Main) {
           if (isAdded) {
             afterSave()

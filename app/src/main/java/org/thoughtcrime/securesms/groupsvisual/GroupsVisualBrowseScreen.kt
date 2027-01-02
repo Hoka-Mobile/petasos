@@ -5,6 +5,8 @@
 
 package org.thoughtcrime.securesms.groupsvisual
 
+import org.thoughtcrime.securesms.chatcapture.OutgoingTheme
+import org.thoughtcrime.securesms.chatcapture.MentionMarks
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -792,6 +794,7 @@ private fun ExpandedGroupMessageRow(
 ) {
   val corners = ChatCaptureRules.bubbleCorners(message.outgoing, startsCluster, endsCluster)
   val dateText = ChatCaptureRules.formatTime12(message.dateSent)
+  val outgoingColor = message.chatColor?.let { Color(it) }
   if (message.isUpdate) {
     Column(
       modifier = Modifier
@@ -801,7 +804,7 @@ private fun ExpandedGroupMessageRow(
     ) {
       if (message.body.isNotBlank()) {
         Text(
-          text = message.body,
+          text = MentionMarks.annotate(message.body),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -850,11 +853,12 @@ private fun ExpandedGroupMessageRow(
             )
           )
           .background(
-            if (message.outgoing) MaterialTheme.colorScheme.surfaceContainerHighest
+            if (message.outgoing) outgoingColor ?: MaterialTheme.colorScheme.surfaceContainerHighest
             else MaterialTheme.colorScheme.surfaceContainerHigh
           )
           .padding(if (message.media.isEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp))
       ) {
+        OutgoingTheme(outgoingColor) {
         if (!message.outgoing && startsCluster) {
           Text(
             text = message.senderName,
@@ -891,7 +895,7 @@ private fun ExpandedGroupMessageRow(
             verticalAlignment = Alignment.Bottom
           ) {
             Text(
-              text = message.body,
+              text = MentionMarks.annotate(message.body),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurface,
               modifier = Modifier.weight(1f, fill = false)
@@ -913,6 +917,7 @@ private fun ExpandedGroupMessageRow(
               .padding(horizontal = 8.dp, vertical = 4.dp)
           )
         }
+      }
       }
       Spacer(modifier = Modifier.width(32.dp))
     }

@@ -81,6 +81,20 @@ fun DataAndStorageSettingsScreen(
       }
 
       item {
+        val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("petasos_prefs", 0)
+        val asImage = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean("capture_as_image", true)) }
+        Rows.ToggleRow(
+          checked = asImage.value,
+          text = "Save chat captures as images",
+          label = "Looks exactly like the chat. Turn off to save space by storing only message data.",
+          onCheckChanged = {
+            asImage.value = it
+            prefs.edit().putBoolean("capture_as_image", it).apply()
+          }
+        )
+      }
+
+      item {
         Dividers.Default()
       }
 

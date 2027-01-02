@@ -5,10 +5,15 @@
 
 package org.thoughtcrime.securesms.groupsvisual
 
+import org.thoughtcrime.securesms.database.model.withReactions
+import org.thoughtcrime.securesms.chatcapture.deletedText
+import org.thoughtcrime.securesms.chatcapture.MentionMarks
 import androidx.annotation.WorkerThread
 import org.signal.core.models.database.AttachmentId
 import org.signal.core.database.select
 import org.signal.core.util.requireLong
+import org.thoughtcrime.securesms.database.MentionUtil
+import org.thoughtcrime.securesms.components.mention.MentionAnnotation
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -82,14 +87,16 @@ object GroupsVisualBrowseRepository {
     ).use { reader ->
       reader.toList()
     }
-    return records.withAttachments().map { record -> record.toExpandedGroupMessage(context) }
+    val reactions = SignalDatabase.reactions.getReactionsForMessages(records.map { it.id })
+    return records.withAttachments().map { record -> record.withReactions(reactions[record.id].orEmpty()).toExpandedGroupMessage(context) }
   }
 
   @WorkerThread
   fun loadGroupMessage(threadId: Long, messageId: Long): ExpandedGroupMessage? {
     val record = SignalDatabase.messages.getMessageRecord(messageId)
     if (record.threadId != threadId) return null
-    return record.withAttachments().toExpandedGroupMessage(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
+    val reactions = SignalDatabase.reactions.getReactionsForMessages(listOf(record.id))
+    return record.withAttachments().withReactions(reactions[record.id].orEmpty()).toExpandedGroupMessage(org.thoughtcrime.securesms.dependencies.AppDependencies.application)
   }
 
   private fun MessageRecord.toExpandedGroupMessage(context: android.content.Context): ExpandedGroupMessage {
@@ -127,14 +134,15 @@ object GroupsVisualBrowseRepository {
       senderId = fromRecipient.id,
       senderName = fromRecipient.getDisplayName(context),
       outgoing = isOutgoing,
-      body = getDisplayBody(context).toString().trim(),
+      body = if (isRemoteDelete) deletedText(context, this) else MentionMarks.mark(MentionUtil.updateBodyWithDisplayNames(context, this)).trim(),
+      chatColor = if (isOutgoing) toRecipient.chatColors.asSingleColor() else null,
       dateSent = dateSent,
       media = media,
       isUpdate = isUpdate,
       quoteAuthorName = (this as? MmsMessageRecord)?.quote?.let { quote ->
         org.thoughtcrime.securesms.recipients.Recipient.resolved(quote.author).getDisplayName(context)
       },
-      quoteBody = (this as? MmsMessageRecord)?.quote?.displayText?.toString()?.takeIf { it.isNotBlank() },
+      quoteBody = (this as? MmsMessageRecord)?.quote?.displayText?.let { t -> MentionMarks.mark(MentionUtil.updateBodyAndMentionsWithDisplayNames(context, t, MentionAnnotation.getMentionsFromAnnotations(t))) }?.takeIf { it.isNotBlank() },
       reactions = reactions.map { reaction ->
         val author = Recipient.resolved(reaction.author)
         ExpandedGroupReaction(
@@ -174,7 +182,7 @@ object GroupsVisualBrowseRepository {
   private fun loadExtraSnippets(threadId: Long): List<String> {
     val bodies = mutableListOf<String>()
     SignalDatabase.readableDatabase
-      .select(MessageTable.BODY)
+      .select(MessageTable.ID, MessageTable.BODY)
       .from(MessageTable.TABLE_NAME)
       .where(
         """
@@ -192,7 +200,7 @@ object GroupsVisualBrowseRepository {
       .use { cursor ->
         while (cursor.moveToNext()) {
           val body = cursor.getString(cursor.getColumnIndexOrThrow(MessageTable.BODY)).orEmpty()
-          bodies += body
+          bodies += withNames(cursor.requireLong(MessageTable.ID), body)
         }
       }
     return bodies.drop(1).filter { it.isNotBlank() }.take(2)
@@ -225,8 +233,14 @@ object GroupsVisualBrowseRepository {
         if (!cursor.moveToFirst()) return null
         val messageId = cursor.requireLong(MessageTable.ID)
         val body = cursor.getString(cursor.getColumnIndexOrThrow(MessageTable.BODY))
-        AttentionPreview(media = if (includeMedia) firstAttachment(messageId) else null, text = body?.takeIf { it.isNotBlank() })
+        AttentionPreview(media = if (includeMedia) firstAttachment(messageId) else null, text = body?.let { withNames(messageId, it) }?.takeIf { it.isNotBlank() })
       }
+  }
+
+  private fun withNames(messageId: Long, body: String): String {
+    val app = org.thoughtcrime.securesms.dependencies.AppDependencies.application
+    val mentions = SignalDatabase.mentions.getMentionsForMessage(messageId)
+    return MentionUtil.updateBodyAndMentionsWithDisplayNames(app, body, mentions).body?.toString().orEmpty()
   }
 
   @WorkerThread
