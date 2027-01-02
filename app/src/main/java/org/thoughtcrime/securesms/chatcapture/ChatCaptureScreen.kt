@@ -677,10 +677,11 @@ internal fun ReplayBubble(
           }
         }
       }
+      BubbleWithReactions(message.isOutgoing, message.reactions.map { it.emoji to it.authorName }) {
       Surface(
         color = if (message.isOutgoing) outgoingColor ?: MaterialTheme.colorScheme.surfaceContainerHighest else incomingBubbleColor(),
         shape = bubbleShape,
-        modifier = if (message.images.isNotEmpty()) Modifier.width(previewWidthDp.dp) else Modifier.widthIn(max = maxBubbleWidth)
+        modifier = if (message.images.isNotEmpty()) (if (message.body.isBlank()) Modifier else Modifier.width(240.dp)) else Modifier.widthIn(max = maxBubbleWidth)
       ) {
         Column(modifier = if (message.images.isEmpty()) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier) {
         OutgoingTheme(outgoingColor) {
@@ -702,13 +703,31 @@ internal fun ReplayBubble(
             } else {
               rememberCaptureImage(image.filePath)
             }
-            CaptureMessageImage(
-              decoded = decoded,
-              allowFullImageView = preloadedImages == null,
-              corners = bubbleCorners,
-              imageIsLastContent = message.body.isBlank() && !showTime && index == message.images.lastIndex,
-              modifier = Modifier
-            )
+            androidx.compose.foundation.layout.Box {
+              CaptureMessageImage(
+                decoded = decoded,
+                allowFullImageView = preloadedImages == null,
+                corners = bubbleCorners,
+                imageIsLastContent = message.body.isBlank() && index == message.images.lastIndex,
+                solo = message.body.isBlank()
+              )
+              if (showTime && message.body.isBlank() && index == message.images.lastIndex && decoded != null) {
+                androidx.compose.foundation.layout.Box(
+                  Modifier.matchParentSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))
+                  )
+                )
+                Row(
+                  modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                  Text(captureTime(message.sentTimestamp), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                  if (timer) Icon(painterResource(R.drawable.symbol_timer_24), null, Modifier.size(13.dp), tint = Color.White)
+                  if (message.isOutgoing) ReceiptMark(message.receipt)
+                }
+              }
+            }
           }
           if (message.body.isNotBlank()) {
             BubbleText(
@@ -723,7 +742,7 @@ internal fun ReplayBubble(
                 }
               }
             }
-          } else if (showTime) {
+          } else if (showTime && message.images.isEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(
               modifier = Modifier.align(Alignment.End),
@@ -743,9 +762,7 @@ internal fun ReplayBubble(
         }
       }
       }
-    }
-    if (message.reactions.isNotEmpty()) {
-      MessageReactions(message.reactions.map { it.emoji to it.authorName })
+      }
     }
   }
 }
@@ -756,7 +773,8 @@ private fun CaptureMessageImage(
   allowFullImageView: Boolean,
   corners: ChatCaptureRules.BubbleCorners,
   imageIsLastContent: Boolean,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  solo: Boolean = false
 ) {
   if (decoded == null) return
 
@@ -774,8 +792,13 @@ private fun CaptureMessageImage(
     contentDescription = stringResource(R.string.ChatCapture__view_full_image),
     contentScale = ContentScale.Crop,
     modifier = modifier
-      .fillMaxWidth()
-      .aspectRatio(4f / 5f)
+      .then(
+        (decoded.bitmap.width.toFloat() / decoded.bitmap.height).let { ratio ->
+          val width = (320f * ratio).coerceIn(if (solo) 150f else 240f, 240f)
+          val height = (width / ratio).coerceIn(100f, 320f)
+          if (solo) Modifier.size(width.dp, height.dp) else Modifier.fillMaxWidth().height(height.dp)
+        }
+      )
       .clip(imageShape)
       .then(if (allowFullImageView) Modifier.clickable { showFullImage = true } else Modifier)
   )
@@ -845,11 +868,11 @@ internal fun MessageQuotePreview(author: String, body: String) {
 }
 
 @Composable
-internal fun MessageReactions(reactions: List<Pair<String, String>>) {
+internal fun MessageReactions(reactions: List<Pair<String, String>>, startPadding: androidx.compose.ui.unit.Dp = 36.dp) {
   val grouped = reactions.groupingBy { it.first }.eachCount()
   Row(
     modifier = Modifier
-      .padding(start = 36.dp, top = 2.dp)
+      .padding(start = startPadding, top = 2.dp)
       .horizontalScroll(rememberScrollState()),
     horizontalArrangement = Arrangement.spacedBy(4.dp)
   ) {

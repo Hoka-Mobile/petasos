@@ -140,3 +140,34 @@ fun CaptureComposer() {
     }
   }
 }
+
+/** Places reactions as the chat does: lower left of your own bubbles, lower right of other people's. */
+@Composable
+fun BubbleWithReactions(outgoing: Boolean, reactions: List<Pair<String, String>>, bubble: @Composable () -> Unit) {
+  Layout(
+    content = {
+      Box { bubble() }
+      Box { if (reactions.isNotEmpty()) MessageReactions(reactions, 0.dp) }
+    }
+  ) { measurables, constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val body = measurables[0].measure(loose)
+    val pills = measurables[1].measure(loose)
+    val inset = 5.dp.roundToPx()
+    val width = if (pills.width == 0) body.width else maxOf(body.width, pills.width + inset)
+    val bodyX = if (outgoing) width - body.width else 0
+    val fits = pills.width + inset <= body.width
+    val pillsX = when {
+      outgoing && fits -> bodyX + inset
+      outgoing -> width - pills.width - inset
+      fits -> body.width - pills.width - inset
+      else -> inset
+    }
+    val pillsY = (body.height - 6.dp.roundToPx()).coerceAtLeast(0)
+    val height = if (pills.height == 0) body.height else maxOf(body.height, pillsY + pills.height)
+    layout(width, height) {
+      body.place(bodyX, 0)
+      if (pills.height > 0) pills.place(pillsX.coerceAtLeast(0), pillsY)
+    }
+  }
+}
