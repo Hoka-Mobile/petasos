@@ -74,6 +74,7 @@ class QuickSendListPopupActivity : PassphraseRequiredActivity(), SafetyNumberBot
   }
 
   private suspend fun deliver(appContext: Context, payload: QuickSendSender.Payload, chatIds: Collection<RecipientId>) {
+    if (!QuickSendSafetyCheck.confirm(this, chatIds)) return
     val sent = withContext(Dispatchers.IO) {
       QuickSendSender.send(appContext, payload, chatIds, skipSafetyNumberPrompt = true)
     }

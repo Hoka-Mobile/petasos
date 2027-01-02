@@ -56,7 +56,7 @@ object ChatCaptureShare {
           .distinct()
           .associateWith { path -> decodeCaptureImage(activity, path) }
       }
-      val bitmap = try {
+      val bitmap = withContext(Dispatchers.IO) { PetasosCaptureSnapshot.load(activity, capture.id) } ?: try {
         render(activity, capture, images)
       } finally {
         images.values.forEach { it?.bitmap?.recycle() }

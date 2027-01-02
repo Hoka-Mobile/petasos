@@ -153,36 +153,10 @@ fun ChatCaptureScreen(
   }
 
   if (pendingShare && open != null) {
-    AlertDialog(
-      onDismissRequest = { pendingShare = false },
-      title = { Text(stringResource(R.string.ChatCapture__share_as)) },
-      text = { Text(stringResource(R.string.ChatCapture__share_body)) },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            pendingShare = false
-            onShare(open, ChatCaptureRules.ShareFormat.PNG)
-          }
-        ) {
-          Text(stringResource(R.string.ChatCapture__share_png))
-        }
-      },
-      dismissButton = {
-        Row {
-          TextButton(
-            onClick = {
-              pendingShare = false
-              onShare(open, ChatCaptureRules.ShareFormat.JPEG)
-            }
-          ) {
-            Text(stringResource(R.string.ChatCapture__share_jpeg))
-          }
-          TextButton(onClick = { pendingShare = false }) {
-            Text(stringResource(R.string.PetasosNotes__cancel))
-          }
-        }
-      }
-    )
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+      onShare(open, ChatCaptureRules.ShareFormat.PNG)
+      pendingShare = false
+    }
   }
 }
 
@@ -379,8 +353,21 @@ private fun CaptureReplay(
       )
     }
   ) { padding ->
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shot by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, capture.id) {
+      value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PetasosCaptureSnapshot.load(context, capture.id) }
+    }
+    shot?.let {
+      androidx.compose.foundation.Image(
+        bitmap = it.asImageBitmap(),
+        contentDescription = null,
+        modifier = Modifier.padding(padding).fillMaxSize()
+      )
+      return@Scaffold
+    }
     val isGroup by rememberRecipientField(capture.recipientId) { isGroup }
   val chatColor by rememberRecipientField(capture.recipientId) { chatColors.asSingleColor() }
+  val timer = rememberChatInfo(capture.recipientId).expires > 0
     val senderKeys = remember(capture.messages) {
       ChatCaptureRules.incomingSenderKeys(
         capture.messages.filter { !it.isUpdate }.map { it.senderId.toLong() to it.isOutgoing }
@@ -390,8 +377,8 @@ private fun CaptureReplay(
       modifier = Modifier
         .padding(padding)
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.surface),
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+        .background(chatBackground()),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
       verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
       itemsIndexed(capture.messages, key = { _, message -> message.id }) { index, message ->
@@ -429,7 +416,7 @@ private fun CaptureReplay(
               showAvatar = isGroup && endsCluster && !message.isOutgoing,
               bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
               senderNameColor = groupSenderNameColor(message.senderId, senderKeys),
-              outgoingColor = if (message.isOutgoing) Color(chatColor) else null
+              outgoingColor = if (message.isOutgoing) Color(chatColor) else null, timer = timer
             )
           }
         }
@@ -442,6 +429,7 @@ private fun CaptureReplay(
 internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map<String, CaptureImageBitmap?>) {
   val isGroup by rememberRecipientField(capture.recipientId) { isGroup }
   val chatColor by rememberRecipientField(capture.recipientId) { chatColors.asSingleColor() }
+  val timer = rememberChatInfo(capture.recipientId).expires > 0
   val senderKeys = remember(capture.messages) {
     ChatCaptureRules.incomingSenderKeys(
       capture.messages.filter { !it.isUpdate }.map { it.senderId.toLong() to it.isOutgoing }
@@ -450,14 +438,13 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .background(MaterialTheme.colorScheme.background)
+      .background(chatBackground())
   ) {
-    ShareScreenshotToolbar(capture = capture, isGroup = isGroup)
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    ChatReplayHeader(capture)
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .background(LocalExtendedColors.current.colorSurface1)
+        .background(chatBackground())
         .padding(horizontal = 12.dp, vertical = 16.dp)
     ) {
       capture.messages.forEachIndexed { index, message ->
@@ -495,11 +482,12 @@ internal fun ChatCaptureShareDocument(capture: ChatCapture, preloadedImages: Map
             showAvatar = isGroup && endsCluster && !message.isOutgoing,
             bubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, startsCluster, endsCluster),
             senderNameColor = groupSenderNameColor(message.senderId, senderKeys),
-            outgoingColor = if (message.isOutgoing) Color(chatColor) else null
+            outgoingColor = if (message.isOutgoing) Color(chatColor) else null, timer = timer
           )
         }
       }
     }
+    CaptureComposer()
   }
 }
 
@@ -655,7 +643,8 @@ internal fun ReplayBubble(
   showAvatar: Boolean = false,
   bubbleCorners: ChatCaptureRules.BubbleCorners = ChatCaptureRules.bubbleCorners(message.isOutgoing, true, true),
   senderNameColor: Color = MaterialTheme.colorScheme.primary,
-  outgoingColor: Color? = null
+  outgoingColor: Color? = null,
+  timer: Boolean = false
 ) {
   val configuration = LocalConfiguration.current
   val maxBubbleWidth = maxOf(320, configuration.screenWidthDp / 2 + 20).dp
@@ -689,11 +678,11 @@ internal fun ReplayBubble(
         }
       }
       Surface(
-        color = if (message.isOutgoing) outgoingColor ?: MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (message.isOutgoing) outgoingColor ?: MaterialTheme.colorScheme.surfaceContainerHighest else incomingBubbleColor(),
         shape = bubbleShape,
         modifier = if (message.images.isNotEmpty()) Modifier.width(previewWidthDp.dp) else Modifier.widthIn(max = maxBubbleWidth)
       ) {
-        Column(modifier = if (message.images.isEmpty()) Modifier.padding(horizontal = 10.dp, vertical = 12.dp) else Modifier) {
+        Column(modifier = if (message.images.isEmpty()) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier) {
         OutgoingTheme(outgoingColor) {
           if (showSenderName && message.senderName.isNotBlank()) {
             Text(
@@ -722,30 +711,15 @@ internal fun ReplayBubble(
             )
           }
           if (message.body.isNotBlank()) {
-            Row(
-              modifier = Modifier
-                .then(
-                  if (message.images.isNotEmpty()) Modifier.fillMaxWidth()
-                  else Modifier.width(IntrinsicSize.Max)
-                )
-                .padding(if (message.images.isNotEmpty()) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else PaddingValues(0.dp)),
-              verticalAlignment = Alignment.Bottom
+            BubbleText(
+              text = MentionMarks.annotate(message.body),
+              modifier = if (message.images.isNotEmpty()) Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp) else Modifier
             ) {
-              Text(
-                text = MentionMarks.annotate(message.body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f, fill = false)
-              )
               if (showTime) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = ChatCaptureRules.formatTime12(message.sentTimestamp),
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (message.isOutgoing) {
-                  ReceiptMark(message.receipt)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Text(captureTime(message.sentTimestamp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  if (timer) Icon(painterResource(R.drawable.symbol_timer_24), null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                  if (message.isOutgoing) ReceiptMark(message.receipt)
                 }
               }
             }
@@ -757,7 +731,7 @@ internal fun ReplayBubble(
               horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
               Text(
-                text = ChatCaptureRules.formatTime12(message.sentTimestamp),
+                text = captureTime(message.sentTimestamp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )

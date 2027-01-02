@@ -90,7 +90,7 @@ class QuickSendPickerActivity : PassphraseRequiredActivity(), SafetyNumberBottom
         return@launch
       }
       if (!skipSafetyNumberPrompt) {
-        val untrusted = withContext(Dispatchers.IO) { QuickSendIdentityApproval.untrustedPeople(chatIds) }
+        val untrusted = withContext(Dispatchers.IO) { QuickSendSafetyCheck.changedPeople(chatIds) }
         if (untrusted.isNotEmpty()) {
           pendingChatIds = chatIds.toList()
           pendingPayload = payload
@@ -111,6 +111,7 @@ class QuickSendPickerActivity : PassphraseRequiredActivity(), SafetyNumberBottom
     chatIds: Collection<RecipientId>,
     skipSafetyNumberPrompt: Boolean
   ) {
+    if (skipSafetyNumberPrompt && !QuickSendSafetyCheck.confirm(this, chatIds)) return
     val sent = withContext(Dispatchers.IO) {
       QuickSendSender.send(appContext, payload, chatIds, skipSafetyNumberPrompt)
     }

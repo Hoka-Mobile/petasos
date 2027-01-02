@@ -50,6 +50,7 @@ class ChatCaptureRepository(private val context: Context) {
   }
 
   suspend fun deleteCapture(id: Long) = withContext(Dispatchers.IO) {
+    PetasosCaptureSnapshot.file(context, id).delete()
     migrateLegacyImages()
     val capture = SignalDatabase.petasosChatCaptures.getCapture(id)
     SignalDatabase.petasosChatCaptures.deleteCapture(id)
