@@ -11,14 +11,14 @@ SUITES = {
     'archive': {
         'class': 'org.thoughtcrime.securesms.backup.v2.ArchiveImportExportTests',
         'methods': {'shard1'},
-        'package': 'im.collie.app',
+        'package': 'im.petasos.app',
         'runner': 'org.thoughtcrime.securesms.testing.SignalTestRunner',
         'property': '(none)',
     },
     'imo': {
         'class': 'org.thoughtcrime.securesms.messages.incomingmessageobserver.IncomingGroupMessageTest',
         'methods': {'deliveredGroupText_isPersistedInGroupThread', 'multipleGroupMembers_messagesPersistedFromEach'},
-        'package': 'im.collie.app.imo',
+        'package': 'im.petasos.app.imo',
         'runner': 'org.thoughtcrime.securesms.testing.incomingmessageobserver.IncomingMessageObserverTestRunner',
         'property': '-PimoTests',
     },

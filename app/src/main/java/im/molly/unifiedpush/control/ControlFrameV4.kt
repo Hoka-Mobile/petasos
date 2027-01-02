@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Receiver-specific encrypted-push v4 Signal control frame. */
 object ControlFrameV4 {
-  private const val MAGIC = "PETASOSSOCKET-CTRL"
+  private const val MAGIC = "COLLIESOCKET-CTRL"
   const val HEADER_SIZE = 62
   const val NONCE_SIZE = 12
   const val MAX_PLAINTEXT = 3072

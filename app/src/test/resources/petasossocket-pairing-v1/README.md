@@ -1,7 +1,7 @@
-# PetasosSocket single-use QR pairing v1
+# CollieSocket single-use QR pairing v1
 
 Pairing transports an [encrypted-push v3 enrollment](../../encrypted-push/v3/README.md)
-to a trusted PetasosSocket operator. The phone scans the offer, displays its
+to a trusted CollieSocket operator. The phone scans the offer, displays its
 host and provider for explicit approval, and seals its enrollment only after
 approval. The existing protected `enrollment import --file` flow also supports
 manual and air-gapped provisioning.
@@ -41,7 +41,7 @@ offer can construct a fresh encrypted request. A relay must authenticate
 and authorize the submitting phone before invoking the local import path.
 The public discovery listener has no pairing or enrollment route. This
 contract defines QR bytes, messages, and the protected host-side entry
-point. Petasos Pack and phone transport are outside this contract.
+point. Collie Pack and phone transport are outside this contract.
 
 ## Sealing a request
 
@@ -59,7 +59,7 @@ transcript `T`, with no JSON serialization or platform-specific UUID encoding.
 
 | In order | Bytes |
 | --- | --- |
-| Protocol | ASCII `PETASOSSOCKET-PAIRING` followed by `00` hex |
+| Protocol | ASCII `COLLIESOCKET-PAIRING` followed by `00` hex |
 | Version | One byte `01` hex |
 | Session | 36 ASCII bytes of the canonical lowercase UUID, including hyphens |
 | Intent | One byte `01` for `pair_bridge`, `02` for `add_receiver` |
@@ -71,7 +71,7 @@ transcript `T`, with no JSON serialization or platform-specific UUID encoding.
 
 Both sides derive two 32-byte keys with RFC 5869 HKDF-SHA256,
 `IKM = shared`, `salt = SHA256(T)`, with exact ASCII info strings
-`PETASOSSOCKET-PAIRING-V1 request` and `PETASOSSOCKET-PAIRING-V1 receipt`
+`COLLIESOCKET-PAIRING-V1 request` and `COLLIESOCKET-PAIRING-V1 receipt`
 respectively. The info strings have no terminator.
 
 Encrypt the exact strict v3 enrollment JSON with the request key and
@@ -132,7 +132,7 @@ never carry enrollment credentials or any private key.
 
 ## Local operation and conformance
 
-Run with the PetasosSocket service account and its usual configuration. JSON
+Run with the CollieSocket service account and its usual configuration. JSON
 goes to stdout, with an optional terminal QR on stderr. When the configuration
 lists exactly one explicit allowed origin, `create` uses that origin by
 default. With multiple origins, supply `--provider-origin` to advertise and

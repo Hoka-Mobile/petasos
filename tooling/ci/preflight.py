@@ -54,7 +54,7 @@ def check_pairing_manifest():
         if not isinstance(manifest, dict) or (
             manifest.get("manifest_version") != 1
             or manifest.get("contract_version") != "pairing/v1"
-            or manifest.get("source_repository") != "0cwa/petasossocket"
+            or manifest.get("source_repository") != "0cwa/colliesocket"
             or manifest.get("source_revision") != "9e69698761aaa3a17d668790c9493fe7ce49a212"
         ):
             raise ValueError("unexpected pairing contract pin")
@@ -110,7 +110,7 @@ def check_v4_contract_manifest():
         if not isinstance(manifest, dict) or (
             manifest.get("manifest_version") != 1
             or manifest.get("contract_version") != "encrypted-push/v4"
-            or manifest.get("source_repository") != "0cwa/petasossocket"
+            or manifest.get("source_repository") != "0cwa/colliesocket"
             or manifest.get("source_revision") != "f8db2525d9ea25661efd4903037cc3f2ecdbe918"
         ):
             raise ValueError("unexpected encrypted-push v4 contract pin")
@@ -188,7 +188,7 @@ def main(argv=None):
     checks = [
         check_pairing_manifest(),
         check_v4_contract_manifest(),
-        run_check("Layer trailers", [sys.executable, "tooling/git-hooks/collie_check_layer_trailers.py",
+        run_check("Layer trailers", [sys.executable, "tooling/git-hooks/petasos_check_layer_trailers.py",
                                       "range", base, "HEAD"]),
         run_check("Fastlane metadata", [sys.executable, "tooling/fastlane/check_metadata.py"]),
     ]

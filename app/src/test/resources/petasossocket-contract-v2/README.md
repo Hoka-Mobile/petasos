@@ -1,8 +1,8 @@
-# PetasosSocket enrollment and endpoint control v2
+# CollieSocket enrollment and endpoint control v2
 
 This additive contract lets a phone rotate its encrypted push subscription over
-Signal without exposing a PetasosSocket HTTP enrollment port. It applies to
-`0cwa/petasossocket` and `0cwa/petasos-android`. The
+Signal without exposing a CollieSocket HTTP enrollment port. It applies to
+`0cwa/colliesocket` and `0cwa/collie-android`. The
 [v1 contract](../v1/README.md) remains frozen. Unless explicitly changed below,
 its private-import authorization, strict JSON, destination policy, event
 lifetimes, replay/lock rules, RFC 8291 push encryption, queue bounds and fixed
@@ -13,7 +13,7 @@ secret-free errors continue to apply.
 `enrollment.schema.json` defines enrollment version 2. It adds one optional
 top-level field, `control_key`: canonical unpadded base64url for exactly 32
 cryptographically random bytes generated and durably stored by the phone. The
-key is unique to this account and PetasosSocket linked-device enrollment and is
+key is unique to this account and CollieSocket linked-device enrollment and is
 carried only in the authenticated private import. An omitted key means the
 existing v1 behavior; an explicit `null`, an empty string or a malformed key is
 invalid. Enrollment version 1 MUST reject this new field.
@@ -58,7 +58,7 @@ authorizes a change.
 
 ## Exact control wire format
 
-The bytes below are the **entire `Envelope.content`** for PetasosSocket's copy
+The bytes below are the **entire `Envelope.content`** for CollieSocket's copy
 of a dedicated Signal sync send. They are not ordinary Signal session
 ciphertext and are not embedded in a protobuf `Content` or JSON/base64 wrapper.
 Integers use unsigned big-endian encoding. UUID bytes are the 16 bytes obtained
@@ -67,10 +67,10 @@ the remaining hexadecimal digits in order (not a platform-specific GUID layout).
 
 | Byte offsets | Length | Value |
 | --- | --- | --- |
-| 0–16 | 17 | ASCII `PETASOSSOCKET-CTRL`, **no NUL terminator** |
+| 0–16 | 17 | ASCII `COLLIESOCKET-CTRL`, **no NUL terminator** |
 | 17 | 1 | Contract version `0x02` |
 | 18–33 | 16 | Account UUID bytes |
-| 34–37 | 4 | PetasosSocket destination linked-device ID |
+| 34–37 | 4 | CollieSocket destination linked-device ID |
 | 38–45 | 8 | New `subscription_epoch` |
 | 46–57 | 12 | AES-GCM nonce |
 | 58 onward | Variable | Ciphertext followed by the 16-byte GCM tag |
@@ -103,21 +103,21 @@ Placing the blob in the Signal send. The phone sends to its own account with
 authenticated (not sealed-sender) `PUT /v1/messages/{own ACI}`, a dedicated
 request with `urgent=false`, whose `messages` array has one entry per linked
 device, each with `type`, `destinationDeviceId`, `destinationRegistrationId` and
-`content`. PetasosSocket's entry uses `type` 1 (`DOUBLE_RATCHET`, named
+`content`. CollieSocket's entry uses `type` 1 (`DOUBLE_RATCHET`, named
 `CIPHERTEXT` in older Signal protocol definitions and the project spec; not 3
 `PREKEY_MESSAGE` and not 6 sealed sender), `destinationDeviceId` equal to the
-enrolled PetasosSocket device ID, and `content` equal to the standard padded
+enrolled CollieSocket device ID, and `content` equal to the standard padded
 base64 (RFC 4648, with `=`) of the frame bytes above, with no second encryption
-and no extra padding; PetasosSocket never reads the envelope type. The Signal
+and no extra padding; CollieSocket never reads the envelope type. The Signal
 server accepts an entry only if `destinationRegistrationId` equals the
 registration ID of that linked device and otherwise answers 410 (stale
-devices). PetasosSocket is never told that ID, and the enrollment file does not
+devices). CollieSocket is never told that ID, and the enrollment file does not
 carry it: the phone generated it when it created the linked device
 (`KeyHelper.generateRegistrationId` in `MollySocketRepository.createDevice`) and
 reads it back as the remote registration ID of its Signal session with
-PetasosSocket's device, exactly as an ordinary send fills this field. That
+CollieSocket's device, exactly as an ordinary send fills this field. That
 session is created from the device's pre-key bundle (`GET /v2/keys/{ACI}/{device
-ID}`, whose `registrationId` is the value), which the Petasos IM link code does
+ID}`, whose `registrationId` is the value), which the Collie IM link code does
 at creation; if the session is missing, fetch the bundle and use its
 `registrationId`, and never encrypt anything to that session. Every other linked
 device gets an ordinary entry built from its own session: its own registration
@@ -127,10 +127,10 @@ devices with no session, so the server's 409 (mismatched devices) lists them.
 On 409, archive sessions for extra devices, fetch pre-key bundles for missing
 devices and rebuild all entries. On 410, archive the sessions of the stale
 devices, refetch their bundles to learn the new registration IDs and rebuild all
-entries; if PetasosSocket's device was stale, its registration ID changed (the
+entries; if CollieSocket's device was stale, its registration ID changed (the
 device was re-linked), so reread it as above and, if the device ID no longer
 matches the enrollment, stop and recover through private import. In both retries
-PetasosSocket's entry keeps `urgent=false`, type 1 and the identical blob; only
+CollieSocket's entry keeps `urgent=false`, type 1 and the identical blob; only
 its `destinationRegistrationId` may change.
 
 Only successful authenticated decryption establishes control authority.
@@ -224,16 +224,16 @@ Before sending, the phone durably records the target endpoint/keys/epoch and
 the exact encrypted control blob. It uses an epoch greater than all epochs it
 has already allocated, including unsent or unconfirmed updates. It sends to its
 own Signal account using a dedicated `urgent=false` sync message. For every
-recipient device except the registered PetasosSocket device, the send contains
-a normal encrypted Signal sync message. Only PetasosSocket's per-device content
+recipient device except the registered CollieSocket device, the send contains
+a normal encrypted Signal sync message. Only CollieSocket's per-device content
 is substituted with this control blob. Never substitute a primary-device copy,
 broadcast the blob to other devices, or splice it into an unrelated user send.
 
 The substitution must run when building the initial per-device request and
 again whenever a mismatched-device (409) or stale-device (410) retry rebuilds recipients. Preserve the
-same PetasosSocket ID, exact blob and `urgent=false` flag through that retry;
+same CollieSocket ID, exact blob and `urgent=false` flag through that retry;
 newly discovered other devices get the ordinary encrypted sync copy. If the
-PetasosSocket device is absent, retain pending state for recovery rather than
+CollieSocket device is absent, retain pending state for recovery rather than
 treating a send to the remaining devices as confirmation.
 
 The phone retries the same persisted blob, with bounded/backed-off sending,

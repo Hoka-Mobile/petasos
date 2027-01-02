@@ -21,7 +21,7 @@ spec = importlib.util.spec_from_file_location(
 v1 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v1)
 
-MAGIC = b"PETASOSSOCKET-CTRL"
+MAGIC = b"COLLIESOCKET-CTRL"
 MAX_FRAME = 3146
 SCHEMAS = {
     kind: v1.parse((ROOT / f"{kind}.schema.json").read_bytes())

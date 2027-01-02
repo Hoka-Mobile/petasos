@@ -41,7 +41,7 @@ def check(root, build_outcome, device_outcome, expected_sha):
     app = ET.parse(evidence / 'app-manifest.xml').getroot()
     test = ET.parse(evidence / 'test-manifest.xml').getroot()
     runners = test.findall('instrumentation')
-    if app.get('package') != 'im.collie.app' or test.get('package') != 'im.collie.app.test' or len(runners) != 1 or runners[0].get(ANDROID + 'name') != 'org.thoughtcrime.securesms.testing.SignalTestRunner' or runners[0].get(ANDROID + 'targetPackage') != 'im.collie.app':
+    if app.get('package') != 'im.petasos.app' or test.get('package') != 'im.petasos.app.test' or len(runners) != 1 or runners[0].get(ANDROID + 'name') != 'org.thoughtcrime.securesms.testing.SignalTestRunner' or runners[0].get(ANDROID + 'targetPackage') != 'im.petasos.app':
         raise ValueError('wrong APK package or instrumentation runner')
     if (evidence / 'exit-code.txt').read_text().strip() != '0':
         raise ValueError('connected test command failed')

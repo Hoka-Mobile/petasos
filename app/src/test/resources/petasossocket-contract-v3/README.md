@@ -1,4 +1,4 @@
-# PetasosSocket encrypted-push contract v3
+# CollieSocket encrypted-push contract v3
 
 V3 adds ordered private-import intent and event identity so a phone can match a
 notification to one specific export, including after a server restore. This is
@@ -216,7 +216,7 @@ as follows:
 2. Build the exact message:
 
    ```text
-   ASCII("PETASOSSOCKET-EVENT-KEY-ID")
+   ASCII("COLLIESOCKET-EVENT-KEY-ID")
    || 0x00 || 0x03
    || account_uuid_16
    || device_id_u32_be

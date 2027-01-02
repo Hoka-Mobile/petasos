@@ -1,4 +1,4 @@
-# PetasosSocket encrypted push v4
+# CollieSocket encrypted push v4
 
 One Signal bridge can wake multiple receivers. The bridge holds the Signal
 linked-device ID and password. Each v4 receiver holds its own subscription
@@ -76,7 +76,7 @@ accepts no enrollment traffic.
 
 ## Signal subscription control
 
-Use raw Signal envelope content beginning with ASCII `PETASOSSOCKET-CTRL`.
+Use raw Signal envelope content beginning with ASCII `COLLIESOCKET-CTRL`.
 As in v2, envelope sender metadata and urgency do not authorize control.
 Recognized control content never becomes a wake. Version 4 uses AES-256-GCM
 with the selected receiver's control key, a fresh cryptographic 12-byte
@@ -84,7 +84,7 @@ nonce, a 16-byte tag and the following layout. Offsets are zero-based.
 
 | Offsets | Bytes |
 | --- | --- |
-| 0–16 | ASCII `PETASOSSOCKET-CTRL` |
+| 0–16 | ASCII `COLLIESOCKET-CTRL` |
 | 17 | `04` hex |
 | 18–33 | Account UUID in network byte order |
 | 34–37 | Signal bridge device ID, unsigned big-endian |

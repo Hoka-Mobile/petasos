@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/0cwa/petasossocket/contracts/pairing/v1/response.schema.json",
-  "title": "PetasosSocket pairing v1 response",
+  "$id": "https://github.com/0cwa/colliesocket/contracts/pairing/v1/response.schema.json",
+  "title": "CollieSocket pairing v1 response",
   "oneOf": [
     {
       "type": "object",

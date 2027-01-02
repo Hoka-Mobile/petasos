@@ -38,7 +38,7 @@ class ControlFrameTest {
     val header = ControlFrame.header(fixture["account_id"].asText(), fixture["device_id"].asInt(), fixture["subscription_epoch"].asLong())
     assertEquals(fixture["aad_hex"].asText(), hex(header))
     assertEquals(46, header.size)
-    assertEquals("PETASOSSOCKET-CTRL", String(header, 0, 17, Charsets.US_ASCII))
+    assertEquals("COLLIESOCKET-CTRL", String(header, 0, 17, Charsets.US_ASCII))
   }
 
   @Test
@@ -55,7 +55,7 @@ class ControlFrameTest {
     val frame = build(epoch = 0x0001020304050607L, device = 0x0A0B0C0D)
     assertEquals("0a0b0c0d", hex(frame.copyOfRange(34, 38)))
     assertEquals("0001020304050607", hex(frame.copyOfRange(38, 46)))
-    assertEquals(17, "PETASOSSOCKET-CTRL".length)
+    assertEquals(17, "COLLIESOCKET-CTRL".length)
     assertEquals(2, frame[17].toInt())
     assertEquals("aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa", hex(frame.copyOfRange(18, 34)))
   }

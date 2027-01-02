@@ -10,7 +10,7 @@ import javax.crypto.spec.SecretKeySpec
 object ControlKeyId {
   private val ACCOUNT_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
   private val INSTANCE = Regex("[A-Za-z0-9._:-]{1,128}")
-  private val DOMAIN = "PETASOSSOCKET-EVENT-KEY-ID".toByteArray(Charsets.US_ASCII)
+  private val DOMAIN = "COLLIESOCKET-EVENT-KEY-ID".toByteArray(Charsets.US_ASCII)
 
   fun derive(controlKey: String, accountId: String, deviceId: Int, instance: String): String {
     if (!ACCOUNT_ID.matches(accountId) || deviceId < 2 || !INSTANCE.matches(instance)) throw EnrollmentFile.Invalid("invalid_enrollment")

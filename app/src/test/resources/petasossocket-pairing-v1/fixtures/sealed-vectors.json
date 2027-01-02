@@ -12,7 +12,7 @@
       "session_id": "b9d02ae5-f94a-42e3-a680-542e73cb6fc5",
       "intent": "pair_bridge",
       "expires_at": 1800000000,
-      "host_label": "Petasos Lab",
+      "host_label": "Collie Lab",
       "vapid_public_key": "BOniQ9xHBPNY9gnQW4o-16vHqOb40pEIMifyUdFsxAgyzVkFMguxw0QrdbZcq8hRjN2zpeInRvKVPlkzABvuTnI",
       "server_public_key": "j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8",
       "provider_origin": "https://push.example.test"
@@ -48,7 +48,7 @@
       "session_id": "b9be1dc7-6823-4159-8f07-38ca86033b9f",
       "intent": "pair_bridge",
       "expires_at": 1800000300,
-      "host_label": "Petasos Lab Two",
+      "host_label": "Collie Lab Two",
       "vapid_public_key": "BOniQ9xHBPNY9gnQW4o-16vHqOb40pEIMifyUdFsxAgyzVkFMguxw0QrdbZcq8hRjN2zpeInRvKVPlkzABvuTnI",
       "server_public_key": "eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo"
     },

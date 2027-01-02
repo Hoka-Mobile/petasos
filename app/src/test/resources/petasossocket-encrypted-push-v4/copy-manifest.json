@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "contract_version": "encrypted-push/v4",
-  "source_repository": "0cwa/petasossocket",
+  "source_repository": "0cwa/colliesocket",
   "source_revision": "f8db2525d9ea25661efd4903037cc3f2ecdbe918",
   "files": [
     {

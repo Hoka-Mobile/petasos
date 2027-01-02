@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "contract_version": "pairing/v1",
-  "source_repository": "0cwa/petasossocket",
+  "source_repository": "0cwa/colliesocket",
   "source_revision": "9e69698761aaa3a17d668790c9493fe7ce49a212",
   "files": [
     { "path": "README.md", "sha256": "809287c779b001f68b277dc71ed5233ce9899c7d2a63002da0fad3d846d8b5cf" },

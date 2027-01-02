@@ -27,7 +27,7 @@ class PreflightTests(unittest.TestCase):
             if command[:2] == ["git", "log"]:
                 self.assertEqual(command[-1], f"{expected_base}..HEAD")
                 return subprocess.CompletedProcess(command, 0, outcomes.get("signatures", "abc123 G\n"), "")
-            check = "trailers" if "collie_check_layer_trailers.py" in command[1] else "metadata"
+            check = "trailers" if "petasos_check_layer_trailers.py" in command[1] else "metadata"
             if check == "trailers":
                 self.assertEqual(command[2:], ["range", expected_base, "HEAD"])
             return subprocess.CompletedProcess(command, outcomes.get(check, 0), outcomes.get(f"{check}_output", ""), "")
@@ -57,7 +57,7 @@ class PreflightTests(unittest.TestCase):
                         f"origin\t{url} (push)\n"
                         f"petasos\t{url} (fetch)\n"
                     ),
-                    "refs": "origin/main\nupstream/main\ncollie/main\n",
+                    "refs": "origin/main\nupstream/main\npetasos/main\n",
                 }, expected_base="petasos/main")
                 self.assertEqual(result, 0)
 

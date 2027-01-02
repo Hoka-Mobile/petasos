@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/0cwa/petasossocket/contracts/encrypted-push/v3/error.schema.json",
+  "$id": "https://github.com/0cwa/colliesocket/contracts/encrypted-push/v3/error.schema.json",
   "title": "Encrypted push enrollment error",
   "type": "object",
   "additionalProperties": false,

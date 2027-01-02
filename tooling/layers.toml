@@ -84,10 +84,6 @@ about = "The TrailBlazer Beta package and its product differences"
 kind = "feature"
 about = "Petasos names, hermetic-seal motif, icons and artwork"
 
-[layers.journey-nav]
-kind = "feature"
-about = "Client-side minimaps, text-only location share, and Organic Maps–inspired offline journey nav"
-
 [layers.app-updates]
 kind = "feature"
 about = "The in-app updater and its per-product checks"

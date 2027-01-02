@@ -183,7 +183,6 @@ paths = [
   "app/src/main/java/org/thoughtcrime/securesms/keyvalue/GroupsVisualBrowseValues.kt",
   "app/src/main/res/values/collie_groups_visual.xml",
   "app/src/test/java/org/thoughtcrime/securesms/groupsvisual/**",
-  "docs/GROUPS-VISUAL-MERGE-LIST.md",
 ]
 shared_paths = [
   "app/src/main/java/org/thoughtcrime/securesms/chats/ChatsNavigation.kt",
@@ -264,28 +263,6 @@ about = "The TrailBlazer Beta edition and its package identity"
 paths = ["app/src/beta/**"]
 shared_paths = ["app/build.gradle.kts", "gradle.properties"]
 
-[features.journey-nav]
-about = "Client-side minimaps, text-only location share, and Organic Maps–inspired journey nav"
-paths = [
-  "app/src/*/java/org/thoughtcrime/securesms/journey/**",
-  "app/src/*/java/org/thoughtcrime/securesms/osm/**",
-  "app/src/main/java/org/thoughtcrime/securesms/maps/**",
-  "app/src/main/java/org/thoughtcrime/securesms/components/location/**",
-  "app/src/main/res/layout/activity_journey.xml",
-  "app/src/main/res/layout/activity_place_picker.xml",
-  "app/src/main/res/layout/journey_nav_hud.xml",
-  "app/src/main/res/drawable/journey_*.xml",
-  "docs/NZ-JOURNEY.md",
-]
-shared_paths = [
-  "app/src/main/res/values/strings2.xml",
-  "app/src/main/java/org/thoughtcrime/securesms/conversation/v2/ConversationFragment.kt",
-  "app/src/main/java/org/thoughtcrime/securesms/conversation/v2/ConversationActivityResultContracts.kt",
-  "app/src/main/java/org/thoughtcrime/securesms/conversation/v2/items/V2ConversationItemTextOnlyViewHolder.kt",
-  "app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationItem.java",
-  "tooling/layers.toml",
-]
-
 [features.branding]
 about = "Petasos names, hermetic-seal motif, launcher icons, and artwork"
 paths = [
@@ -293,7 +270,6 @@ paths = [
   "app/src/main/res/drawable*/ic_launcher*",
   "app/src/main/res/mipmap*/ic_launcher*",
   "core/ui/src/main/res/drawable/ic_unidentified_delivery.xml",
-  "docs/PIXEL8-GRAPHENE-INSTALL.md",
 ]
 shared_paths = [
   "app/build.gradle.kts",
@@ -434,8 +410,6 @@ paths = [
   "app/src/main/java/org/thoughtcrime/securesms/database/PetasosNotesTable.kt",
   "app/src/main/java/org/thoughtcrime/securesms/database/helpers/migration/V334_AddPetasosNotesTables.kt",
   "app/src/main/res/values/petasos_notes.xml",
-  "app/src/test/java/org/thoughtcrime/securesms/backup/FullBackupExporterNotesTest.kt",
-  "app/src/test/java/org/thoughtcrime/securesms/backup/FullBackupImporterNotesTest.kt",
 ]
 shared_paths = [
   "app/src/main/AndroidManifest.xml",

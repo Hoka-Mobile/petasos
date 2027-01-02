@@ -57,7 +57,7 @@ def validate(kind, raw):
 
 
 def control_header(account, device, receiver, epoch):
-    return (b"PETASOSSOCKET-CTRL\x04" + uuid.UUID(account).bytes + device.to_bytes(4, "big")
+    return (b"COLLIESOCKET-CTRL\x04" + uuid.UUID(account).bytes + device.to_bytes(4, "big")
             + uuid.UUID(receiver).bytes + epoch.to_bytes(8, "big"))
 
 

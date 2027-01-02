@@ -18,7 +18,7 @@ import javax.crypto.spec.SecretKeySpec
  */
 object ControlFrame {
 
-  private const val MAGIC = "PETASOSSOCKET-CTRL"
+  private const val MAGIC = "COLLIESOCKET-CTRL"
   private const val VERSION = 2
   const val HEADER_SIZE = 46
   const val NONCE_SIZE = 12

@@ -338,7 +338,7 @@ object PairingV1 {
 
   private fun transcript(o: Offer, vapid: ByteArray, server: ByteArray, client: ByteArray): ByteArray {
     val out = java.io.ByteArrayOutputStream()
-    out.write("PETASOSSOCKET-PAIRING\u0000".toByteArray(StandardCharsets.US_ASCII)); out.write(1)
+    out.write("COLLIESOCKET-PAIRING\u0000".toByteArray(StandardCharsets.US_ASCII)); out.write(1)
     out.write(o.sessionId.toByteArray(StandardCharsets.US_ASCII)); out.write(if (o.intent == "pair_bridge") 1 else 2)
     out.write(ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putLong(o.expiresAt).array())
     fun field(value: String) { val bytes = value.toByteArray(StandardCharsets.US_ASCII); out.write(byteArrayOf((bytes.size shr 8).toByte(), bytes.size.toByte())); out.write(bytes) }
@@ -351,7 +351,7 @@ object PairingV1 {
       val extract = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(salt, "HmacSHA256")); doFinal(shared) }
       return Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(extract, "HmacSHA256")); update(info.toByteArray(StandardCharsets.US_ASCII)); update(1); doFinal() }
     }
-    return hkdf("PETASOSSOCKET-PAIRING-V1 request") to hkdf("PETASOSSOCKET-PAIRING-V1 receipt")
+    return hkdf("COLLIESOCKET-PAIRING-V1 request") to hkdf("COLLIESOCKET-PAIRING-V1 receipt")
   }
 
   private fun aesGcm(key: ByteArray, nonce: ByteArray, aad: ByteArray, input: ByteArray, decrypt: Boolean = false): ByteArray =
